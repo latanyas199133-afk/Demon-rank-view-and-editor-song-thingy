@@ -258,4 +258,14 @@ class $modify(EditorMusicExitPauseLayer, EditorPauseLayer) {
         stopEditorMusic();
         EditorPauseLayer::onExitEditor(sender);
     }
+
+    void onSaveAndExit(CCObject* sender) {
+        stopEditorMusic();
+        EditorPauseLayer::onSaveAndExit(sender);
+    }
+
+    void onExitNoSave(CCObject* sender) {
+        stopEditorMusic();
+        EditorPauseLayer::onExitNoSave(sender);
+    }
 };
