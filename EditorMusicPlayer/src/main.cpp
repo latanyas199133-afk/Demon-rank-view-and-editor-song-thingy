@@ -92,8 +92,8 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             auto menu = CCMenu::create();
             if (!menu) return;
             menu->setID("editor-music-player-pause-controls"_spr);
-            // Compact two-row control dock centered along the top edge of the pause overlay.
-            menu->setPosition({winSize.width * 0.5f, winSize.height - 48.f});
+            // One horizontal dock centered at the top of the pause overlay.
+            menu->setPosition({winSize.width * 0.5f, winSize.height - 54.f});
 
             auto makeButton = [self, menu](char const* text, float x, float y, float width, SEL_MenuHandler callback) {
                 auto sprite = ButtonSprite::create(text, width, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
@@ -104,17 +104,16 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 menu->addChild(button);
             };
 
-            // Playback controls on the first row; sound and looping controls on the second.
-            makeButton("PLAY / PAUSE", -54.f, 2.f, 104.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
-            makeButton("STOP", 54.f, 2.f, 68.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
-            makeButton("VOL -", -76.f, -27.f, 68.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
-            makeButton("VOL +", 0.f, -27.f, 68.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-            makeButton("LOOP", 76.f, -27.f, 68.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+            makeButton("PLAY", -164.f, 0.f, 66.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
+            makeButton("STOP", -88.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
+            makeButton("VOL -", -15.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
+            makeButton("VOL +", 58.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
+            makeButton("LOOP", 137.f, 0.f, 66.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
 
             auto title = CCLabelBMFont::create("EDITOR MUSIC", "goldFont.fnt");
             if (title) {
-                title->setScale(0.45f);
-                title->setPosition({0.f, 27.f});
+                title->setScale(0.42f);
+                title->setPosition({0.f, 23.f});
                 menu->addChild(title);
             }
             self->addChild(menu, 1000);
