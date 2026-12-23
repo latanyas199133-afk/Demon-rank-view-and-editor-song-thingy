@@ -139,6 +139,12 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 menu->addChild(title);
             }
             self->addChild(menu, 1000);
+            // Move the captured menu soundtrack onto the dedicated editor channel
+            // as soon as the pause overlay appears. This prevents the game's pause
+            // cleanup from leaving the editor silent on the first visit.
+            if (!s_editorMusicStarted && !s_menuMusicPath.empty()) {
+                playMenuMusic();
+            }
             refreshStatus(self);
             // Restore the editor track after the pause layer has finished its own audio setup.
             keepEditorMusicPlaying();
