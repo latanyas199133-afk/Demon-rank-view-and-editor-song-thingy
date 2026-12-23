@@ -33,6 +33,21 @@ namespace {
         s_editorMusicPaused = false;
     }
 
+    void keepEditorMusicPlaying() {
+        if (!s_editorMusicStarted || s_editorMusicPaused || s_menuMusicPath.empty()) return;
+
+        auto* audio = FMODAudioEngine::sharedEngine();
+        auto activePath = audio->getActiveMusic(kEditorMusicChannel);
+        // The editor pause layer may pause or clear music while it is being created.
+        // Resume the existing track when possible; only restart if the channel was cleared.
+        if (activePath.empty()) {
+            audio->playMusic(s_menuMusicPath, s_loopMusic, 0.f, kEditorMusicChannel);
+        } else {
+            audio->resumeMusic(kEditorMusicChannel);
+        }
+        audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
+    }
+
     void stopEditorMusic() {
         if (s_editorMusicStarted) {
             FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
@@ -55,7 +70,8 @@ class $modify(EditorMusicMenuLayer, MenuLayer) {
     }
 
     void captureMenuMusic() {
-        auto path = FMODAudioEngine::sharedEngine()->getActiveMusic(kEditorMusicChannel);
+        // The main-menu soundtrack is on the default music channel (0), not our editor channel.
+        auto path = FMODAudioEngine::sharedEngine()->getActiveMusic(0);
         if (!path.empty()) s_menuMusicPath = path;
     }
 };
@@ -76,11 +92,11 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             auto menu = CCMenu::create();
             if (!menu) return;
             menu->setID("editor-music-player-pause-controls"_spr);
-            // A dedicated bottom row keeps the player clear of the pause menu's grey action buttons.
-            menu->setPosition({winSize.width * 0.5f, 44.f});
+            // A narrow vertical dock at the far right keeps controls out of the central grey action-button column.
+            menu->setPosition({winSize.width - 48.f, winSize.height * 0.5f});
 
             auto makeButton = [self, menu](char const* text, float y, SEL_MenuHandler callback) {
-                auto sprite = ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f);
+                auto sprite = ButtonSprite::create(text, 54, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
                 if (!sprite) return;
                 auto button = CCMenuItemSpriteExtra::create(sprite, self, callback);
                 if (!button) return;
@@ -88,28 +104,21 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 menu->addChild(button);
             };
 
-            makeButton("MUSIC", 0.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
-            makeButton("STOP", 0.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
+            makeButton("MUSIC", 40.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
+            makeButton("STOP", 20.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
             makeButton("VOL +", 0.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-            makeButton("VOL -", 0.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
-            makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", 0.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-
-            // Place each control in a compact horizontal row.
-            auto children = menu->getChildren();
-            for (int i = 0; i < children->count(); ++i) {
-                auto* node = static_cast<CCNode*>(children->objectAtIndex(i));
-                if (node && node->getTag() != -999) {
-                    node->setPosition({(static_cast<float>(i) - 2.f) * 66.f, 0.f});
-                }
-            }
+            makeButton("VOL -", -20.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
+            makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -40.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
 
             auto title = CCLabelBMFont::create("MENU MUSIC", "goldFont.fnt");
             if (title) {
                 title->setScale(0.45f);
-                title->setPosition({0.f, 34.f});
+                title->setPosition({0.f, 62.f});
                 menu->addChild(title);
             }
             self->addChild(menu, 1000);
+            // Restore the editor track after the pause layer has finished its own audio setup.
+            keepEditorMusicPlaying();
         });
     }
 
