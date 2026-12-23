@@ -1,0 +1,11 @@
+{
+  "geode": ">=5.8.2",
+  "gd": {
+    "android": "2.2081"
+  },
+  "id": "latanya.editor-music-player",
+  "name": "Editor Music Player",
+  "version": "1.0.0",
+  "developer": "Latanya",
+  "description": "Play the selected menu song while editing a level."
+}
