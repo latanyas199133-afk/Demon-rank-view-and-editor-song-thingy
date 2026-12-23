@@ -12,6 +12,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -272,12 +273,12 @@ namespace {
         }
 
         void scheduleNext() {
-            async::spawn(
-                arc::sleep(asp::Duration::fromSecs(1)),
-                [this] {
+            std::thread([this] {
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                geode::queueInMainThread([this] {
                     requestNext();
-                }
-            );
+                });
+            }).detach();
         }
 
         void requestNext() {
