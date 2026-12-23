@@ -21,7 +21,7 @@ SECRET = "Wmfd2893gb7"
 GAME_VERSION = "22"
 BINARY_VERSION = "48"
 PAGE_SIZE = 10
-MAX_PAGES_PER_GROUP = int(os.environ.get("MAX_PAGES_PER_GROUP", "1200"))
+MAX_PAGES_PER_GROUP = int(os.environ.get("MAX_PAGES_PER_GROUP", "2500"))
 DELAY_SECONDS = float(os.environ.get("REQUEST_DELAY_SECONDS", "0.35"))
 OUT = Path("SimpleLevelRank/data/rankings.json")
 
@@ -56,23 +56,39 @@ def request_page(diff: str, page: int) -> str:
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=25) as response:
-        return response.read().decode("utf-8", errors="replace").strip()
+    last_error = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=25) as response:
+                payload = response.read().decode("utf-8", errors="replace").strip()
+            if payload == "-1":
+                raise RuntimeError(f"Geometry Dash server rejected query diff={diff} page={page}")
+            if not payload:
+                raise RuntimeError(f"Empty response for diff={diff} page={page}")
+            return payload
+        except Exception as exc:
+            last_error = exc
+            if attempt == 3:
+                break
+            time.sleep(2 ** attempt)
+    raise RuntimeError(f"Could not fetch diff={diff} page={page}: {last_error}")
 
 def extract_level_ids(payload: str) -> list[int]:
-    if not payload or payload == "-1":
-        return []
-    # Response format: levels#creators#songs#page-info#hash
-    levels_section = payload.split("#", 1)[0]
+    # Response format: levels#creators#songs#page-info#hash.
+    parts = payload.split("#")
+    if len(parts) < 4:
+        raise RuntimeError("Unexpected Geometry Dash level-search response format")
+    levels_section = parts[0]
     ids = []
     for raw_level in levels_section.split("|"):
         if not raw_level:
             continue
         match = re.search(r"(?:^|:)1:(\d+):", raw_level)
-        if match:
-            level_id = int(match.group(1))
-            if level_id > 0:
-                ids.append(level_id)
+        if not match:
+            raise RuntimeError("A level object did not contain a valid level ID")
+        level_id = int(match.group(1))
+        if level_id > 0:
+            ids.append(level_id)
     return ids
 
 def collect_group(name: str, diff: str) -> tuple[list[int], bool]:
@@ -94,13 +110,6 @@ def collect_group(name: str, diff: str) -> tuple[list[int], bool]:
     return ordered, complete
 
 def main() -> int:
-    previous = {}
-    if OUT.exists():
-        try:
-            previous = json.loads(OUT.read_text())
-        except Exception:
-            previous = {}
-
     groups = {}
     completeness = {}
     try:
