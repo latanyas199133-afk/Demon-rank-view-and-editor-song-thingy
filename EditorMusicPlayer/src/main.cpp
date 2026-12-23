@@ -13,6 +13,7 @@ namespace {
     bool s_editorMusicPaused = false;
     bool s_loopMusic = true;
     float s_musicVolume = 0.8f;
+    unsigned int s_savedMusicPositionMs = 0;
     // Use a dedicated channel so pause-menu cleanup of channel 0 cannot cut off this track.
     constexpr int kEditorMusicChannel = 1;
 
@@ -28,6 +29,9 @@ namespace {
 
         auto* audio = FMODAudioEngine::sharedEngine();
         audio->playMusic(s_menuMusicPath, s_loopMusic, 0.f, kEditorMusicChannel);
+        if (s_savedMusicPositionMs > 0) {
+            audio->setMusicTimeMS(s_savedMusicPositionMs, false, kEditorMusicChannel);
+        }
         audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
         s_editorMusicStarted = true;
         s_editorMusicPaused = false;
@@ -41,9 +45,17 @@ namespace {
         // The editor pause layer may pause or clear music while it is being created.
         // Resume the existing track when possible; only restart if the channel was cleared.
         if (activePath.empty()) {
+            // The game cleared the dedicated channel. Recreate it at the last
+            // known position instead of restarting the soundtrack at 0:00.
             audio->playMusic(s_menuMusicPath, s_loopMusic, 0.f, kEditorMusicChannel);
+            if (s_savedMusicPositionMs > 0) {
+                audio->setMusicTimeMS(s_savedMusicPositionMs, false, kEditorMusicChannel);
+            }
         } else {
             audio->resumeMusic(kEditorMusicChannel);
+            if (!s_editorMusicPaused) {
+                s_savedMusicPositionMs = audio->getMusicTimeMS(kEditorMusicChannel);
+            }
         }
         audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
     }
@@ -75,6 +87,7 @@ namespace {
         }
         s_editorMusicStarted = false;
         s_editorMusicPaused = false;
+        s_savedMusicPositionMs = 0;
     }
 }
 
@@ -144,6 +157,12 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             // cleanup from leaving the editor silent on the first visit.
             if (!s_editorMusicStarted && !s_menuMusicPath.empty()) {
                 playMenuMusic();
+            } else if (s_editorMusicStarted && FMODAudioEngine::sharedEngine()->getActiveMusic(kEditorMusicChannel).empty()) {
+                // Preserve the current playback position if pause setup removed the channel.
+                auto* audio = FMODAudioEngine::sharedEngine();
+                audio->playMusic(s_menuMusicPath, s_loopMusic, 0.f, kEditorMusicChannel);
+                if (s_savedMusicPositionMs > 0) audio->setMusicTimeMS(s_savedMusicPositionMs, false, kEditorMusicChannel);
+                audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
             }
             refreshStatus(self);
             // Restore the editor track after the pause layer has finished its own audio setup.
@@ -189,6 +208,10 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
         s_loopMusic = !s_loopMusic;
         if (s_editorMusicStarted) {
             bool wasPaused = s_editorMusicPaused;
+            auto* audio = FMODAudioEngine::sharedEngine();
+            if (!audio->getActiveMusic(kEditorMusicChannel).empty()) {
+                s_savedMusicPositionMs = audio->getMusicTimeMS(kEditorMusicChannel);
+            }
             stopEditorMusic();
             playMenuMusic();
             if (wasPaused && s_editorMusicStarted) {
@@ -205,5 +228,14 @@ class $modify(EditorMusicEditorUI, EditorUI) {
     void onExit() {
         stopEditorMusic();
         EditorUI::onExit();
+    }
+};
+
+// The editor's actual Exit button is handled by EditorPauseLayer, so stop
+// our dedicated channel before Geometry Dash returns to the previous scene.
+class $modify(EditorMusicExitPauseLayer, EditorPauseLayer) {
+    void onExitEditor(CCObject* sender) {
+        stopEditorMusic();
+        EditorPauseLayer::onExitEditor(sender);
     }
 };
