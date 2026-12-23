@@ -8,7 +8,8 @@ namespace {
     // The main-menu music path is captured before the editor scene replaces
     // the menu. It is then played on the editor's own music channel.
     gd::string s_menuMusicPath;
-    bool s_editorMusicPlaying = false;
+    bool s_editorMusicStarted = false;
+    bool s_editorMusicPaused = false;
     constexpr int kEditorMusicChannel = 0;
 
     void playMenuMusic() {
@@ -27,7 +28,8 @@ namespace {
             0.f,
             kEditorMusicChannel
         );
-        s_editorMusicPlaying = true;
+        s_editorMusicStarted = true;
+        s_editorMusicPaused = false;
     }
 }
 
@@ -76,24 +78,24 @@ class $modify(EditorMusicEditorUI, EditorUI) {
 
     void onToggleEditorMusic(CCObject*) {
         auto* audio = FMODAudioEngine::sharedEngine();
-        if (!s_editorMusicPlaying) {
+        if (!s_editorMusicStarted) {
             playMenuMusic();
             return;
         }
 
-        // If the channel is already playing, pause it; otherwise resume it.
-        if (audio->isMusicPlaying(kEditorMusicChannel)) {
-            audio->pauseMusic(kEditorMusicChannel);
-            s_editorMusicPlaying = false;
+        if (s_editorMusicPaused) {
+            audio->resumeMusic(kEditorMusicChannel);
+            s_editorMusicPaused = false;
         }
         else {
-            audio->resumeMusic(kEditorMusicChannel);
-            s_editorMusicPlaying = true;
+            audio->pauseMusic(kEditorMusicChannel);
+            s_editorMusicPaused = true;
         }
     }
 
     void onStopEditorMusic(CCObject*) {
         FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
-        s_editorMusicPlaying = false;
+        s_editorMusicStarted = false;
+        s_editorMusicPaused = false;
     }
 };
