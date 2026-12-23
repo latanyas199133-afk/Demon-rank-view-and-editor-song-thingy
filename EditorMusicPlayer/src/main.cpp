@@ -142,7 +142,14 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             refreshStatus(self);
             // Restore the editor track after the pause layer has finished its own audio setup.
             keepEditorMusicPlaying();
+            // The game may pause the dedicated channel after pause-layer setup.
+            // Keep it alive while this overlay exists; explicit user pause still wins.
+            self->schedule(schedule_selector(EditorMusicPauseLayer::maintainEditorMusic), 0.25f);
         });
+    }
+
+    void maintainEditorMusic(float) {
+        keepEditorMusicPlaying();
     }
 
     void onToggleEditorMusic(CCObject*) {
