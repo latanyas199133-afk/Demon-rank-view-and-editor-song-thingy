@@ -51,16 +51,22 @@ namespace {
             }
 
             int userID = 0;
-            if (!values.count(1) || !readInt(values[2], userID) || userID <= 0) continue;
+            auto name = values.find(1);
+            auto id = values.find(2);
+            if (name == values.end() || name->second.empty() ||
+                id == values.end() || !readInt(id->second, userID) || userID <= 0) {
+                continue;
+            }
 
-            // Green names are unregistered players. Creator leaderboard user
-            // objects expose accountID as key 16; zero/missing means unregistered.
-            int accountID = 0;
+            // Require an explicit accountID. The creator leaderboard can insert
+            // a placeholder unregistered user when the caller omits UDID; a
+            // missing key must never be treated as proof that a creator is green.
+            int accountID = -1;
             auto account = values.find(16);
-            if (account != values.end() && !readInt(account->second, accountID)) continue;
+            if (account == values.end() || !readInt(account->second, accountID)) continue;
             if (accountID != 0) continue;
 
-            creators.push_back({ userID, values[1] });
+            creators.push_back({ userID, name->second });
         }
 
         std::sort(creators.begin(), creators.end(), [](auto const& a, auto const& b) {
