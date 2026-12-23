@@ -1,14 +1,17 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
+#include <Geode/utils/web.hpp>
 
 #include <algorithm>
 #include <array>
-#include <iterator>
+#include <chrono>
+#include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
-#include <vector>
+#include <thread>
 #include <unordered_set>
-#include <utility>
+#include <vector>
 
 #include "rank_order.hpp"
 
@@ -17,47 +20,358 @@ using namespace universal_rank;
 
 namespace {
     using LevelIDs = std::vector<int>;
+    constexpr std::array<char const*, 6> kGroupNames = {
+        "demon", "insane", "harder", "hard", "normal", "easy"
+    };
+    constexpr std::array<char const*, 6> kGroupDiffs = {
+        "-2", "5", "4", "3", "2", "1"
+    };
+    constexpr char const* kEndpoint =
+        "https://www.boomlings.com/database/getGJLevels21.php";
 
-    LevelIDs parseLevelIDs(std::string const& raw) {
+    std::string joinIDs(LevelIDs const& ids) {
+        std::ostringstream out;
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            if (i) out << ',';
+            out << ids[i];
+        }
+        return out.str();
+    }
+
+    LevelIDs parseIDs(std::string const& raw) {
         LevelIDs ids;
         std::stringstream stream(raw);
         std::string token;
-
         while (std::getline(stream, token, ',')) {
             try {
-                auto id = std::stoi(token);
+                int id = std::stoi(token);
                 if (id > 0) ids.push_back(id);
             }
-            catch (...) {
-                // Ignore empty or malformed entries instead of breaking the UI.
+            catch (...) {}
+        }
+        std::sort(ids.begin(), ids.end());
+        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+        return ids;
+    }
+
+    std::vector<std::string> split(std::string const& value, char delimiter) {
+        std::vector<std::string> parts;
+        std::stringstream stream(value);
+        std::string part;
+        while (std::getline(stream, part, delimiter)) parts.push_back(part);
+        return parts;
+    }
+
+    bool parseInt(std::string const& value, int& out) {
+        try {
+            std::size_t used = 0;
+            int parsed = std::stoi(value, &used);
+            if (used != value.size()) return false;
+            out = parsed;
+            return true;
+        }
+        catch (...) {
+            return false;
+        }
+    }
+
+    std::vector<int> extractLevelIDs(std::string const& levelSection) {
+        std::vector<int> ids;
+        for (auto const& level : split(levelSection, '|')) {
+            if (level.empty()) continue;
+            auto fields = split(level, ':');
+            for (std::size_t i = 0; i + 1 < fields.size(); i += 2) {
+                if (fields[i] == "1") {
+                    int id = 0;
+                    if (!parseInt(fields[i + 1], id) || id <= 0) {
+                        throw std::runtime_error("Invalid level ID in server response");
+                    }
+                    ids.push_back(id);
+                    break;
+                }
+            }
+            if (ids.empty() || ids.back() == 0) {
+                // A level object without its ID is not safe to count.
+                if (level.find(":1:") == std::string::npos &&
+                    level.rfind("1:", 0) != 0) {
+                    throw std::runtime_error("Level object is missing its ID field");
+                }
             }
         }
         return ids;
     }
 
-    std::array<LevelIDs, static_cast<std::size_t>(DifficultyGroup::Count)> loadOrderedGroups() {
-        auto* mod = Mod::get();
-        std::array<LevelIDs, static_cast<std::size_t>(DifficultyGroup::Count)> groups = {
-            parseLevelIDs(mod->getSettingValue<std::string>("demon-order")),
-            parseLevelIDs(mod->getSettingValue<std::string>("insane-order")),
-            parseLevelIDs(mod->getSettingValue<std::string>("harder-order")),
-            parseLevelIDs(mod->getSettingValue<std::string>("hard-order")),
-            parseLevelIDs(mod->getSettingValue<std::string>("normal-order")),
-            parseLevelIDs(mod->getSettingValue<std::string>("easy-order"))
-        };
-
-        // A level ID can only occupy one global rank. Keep its first
-        // occurrence in the highest-priority difficulty group.
-        std::unordered_set<int> seen;
-        for (auto& ids : groups) {
-            LevelIDs unique;
-            for (auto id : ids) {
-                if (seen.insert(id).second) unique.push_back(id);
-            }
-            ids = std::move(unique);
+    class RankDatabase {
+    public:
+        static RankDatabase& get() {
+            static RankDatabase instance;
+            return instance;
         }
-        return groups;
-    }
+
+        void initialize() {
+            if (m_initialized) return;
+            m_initialized = true;
+            loadSnapshot();
+            loadProgress();
+
+            auto now = std::chrono::system_clock::now();
+            bool stale = !m_ready ||
+                now - m_snapshotTime > std::chrono::hours(24 * 7);
+
+            if (stale && m_group >= kGroupNames.size()) {
+                m_group = 0;
+                m_page = 0;
+                m_total = 0;
+                m_working = {};
+            }
+            if (m_group < kGroupNames.size()) {
+                m_fetching = true;
+                requestNext();
+            }
+        }
+
+        std::optional<std::size_t> rankFor(int levelID) const {
+            if (!m_ready) return std::nullopt;
+
+            GroupCounts counts{};
+            for (std::size_t i = 0; i < m_groups.size(); ++i) {
+                counts[i] = m_groups[i].size();
+            }
+
+            for (std::size_t group = 0; group < m_groups.size(); ++group) {
+                auto const& ids = m_groups[group];
+                auto found = std::lower_bound(ids.begin(), ids.end(), levelID);
+                if (found != ids.end() && *found == levelID) {
+                    auto position = static_cast<std::size_t>(
+                        std::distance(ids.begin(), found)
+                    );
+                    return globalRank(
+                        static_cast<DifficultyGroup>(group), position, counts
+                    );
+                }
+            }
+            return std::nullopt;
+        }
+
+        bool isReady() const { return m_ready; }
+        bool isFetching() const { return m_fetching; }
+
+    private:
+        std::array<LevelIDs, 6> m_groups;
+        std::array<LevelIDs, 6> m_working;
+        async::TaskHolder<web::WebResponse> m_task;
+        std::size_t m_group = 0;
+        std::size_t m_page = 0;
+        std::size_t m_total = 0;
+        int m_retryCount = 0;
+        bool m_initialized = false;
+        bool m_ready = false;
+        bool m_fetching = false;
+        std::chrono::system_clock::time_point m_snapshotTime{};
+
+        ghc::filesystem::path snapshotPath() const {
+            return Mod::get()->getSaveDir() / "rankings-cache.txt";
+        }
+        ghc::filesystem::path progressPath() const {
+            return Mod::get()->getSaveDir() / "rankings-progress.txt";
+        }
+
+        void loadSnapshot() {
+            std::ifstream in(snapshotPath());
+            std::string header;
+            if (!std::getline(in, header) || header != "ULRANKS1") return;
+
+            long long timestamp = 0;
+            if (!(in >> timestamp)) return;
+            std::string line;
+            std::getline(in, line);
+
+            std::array<LevelIDs, 6> loaded;
+            for (std::size_t i = 0; i < loaded.size(); ++i) {
+                if (!std::getline(in, line)) return;
+                auto colon = line.find(':');
+                if (colon == std::string::npos) return;
+                loaded[i] = parseIDs(line.substr(colon + 1));
+            }
+
+            m_groups = std::move(loaded);
+            m_snapshotTime = std::chrono::system_clock::from_time_t(
+                static_cast<std::time_t>(timestamp)
+            );
+            m_ready = true;
+        }
+
+        void loadProgress() {
+            std::ifstream in(progressPath());
+            std::string header;
+            if (!std::getline(in, header) || header != "ULPROGRESS1") return;
+
+            if (!(in >> m_group >> m_page >> m_total)) return;
+            std::string line;
+            std::getline(in, line);
+            for (std::size_t i = 0; i < m_working.size(); ++i) {
+                if (!std::getline(in, line)) return;
+                auto colon = line.find(':');
+                if (colon == std::string::npos) return;
+                m_working[i] = parseIDs(line.substr(colon + 1));
+            }
+            if (m_group > kGroupNames.size()) {
+                m_group = 0;
+                m_page = 0;
+                m_total = 0;
+                m_working = {};
+            }
+        }
+
+        void saveProgress() {
+            std::ofstream out(progressPath(), std::ios::trunc);
+            if (!out) return;
+            out << "ULPROGRESS1\n";
+            out << m_group << ' ' << m_page << ' ' << m_total << '\n';
+            for (std::size_t i = 0; i < m_working.size(); ++i) {
+                out << kGroupNames[i] << ':' << joinIDs(m_working[i]) << '\n';
+            }
+        }
+
+        void publishSnapshot() {
+            auto now = std::chrono::system_clock::now();
+            auto timestamp = std::chrono::system_clock::to_time_t(now);
+            std::ofstream out(snapshotPath(), std::ios::trunc);
+            if (!out) {
+                log::error("Could not write Universal Level Rank cache");
+                return;
+            }
+
+            out << "ULRANKS1\n" << timestamp << '\n';
+            for (std::size_t i = 0; i < m_working.size(); ++i) {
+                auto& ids = m_working[i];
+                std::sort(ids.begin(), ids.end());
+                ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+                out << kGroupNames[i] << ':' << joinIDs(ids) << '\n';
+            }
+
+            m_groups = m_working;
+            m_snapshotTime = now;
+            m_ready = true;
+            log::info(
+                "Universal Level Rank data refreshed: {} rated levels",
+                m_groups[0].size() + m_groups[1].size() +
+                m_groups[2].size() + m_groups[3].size() +
+                m_groups[4].size() + m_groups[5].size()
+            );
+        }
+
+        void scheduleNext() {
+            std::thread([this] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(650));
+                Loader::get()->queueInMainThread([this] {
+                    requestNext();
+                });
+            }).detach();
+        }
+
+        void requestNext() {
+            if (!m_fetching || m_group >= kGroupNames.size()) {
+                if (m_group >= kGroupNames.size()) {
+                    publishSnapshot();
+                    m_fetching = false;
+                    saveProgress();
+                }
+                return;
+            }
+
+            auto body =
+                std::string("secret=Wmfd2893gb7") +
+                "&gameVersion=22&binaryVersion=48&dvs=2&type=4&diff=" +
+                kGroupDiffs[m_group] +
+                "&star=1&page=" + std::to_string(m_page) +
+                "&total=" + std::to_string(m_total) +
+                "&len=-";
+
+            auto request = web::WebRequest();
+            request.userAgent("");
+            request.header("Content-Type", "application/x-www-form-urlencoded");
+            request.bodyString(body);
+            request.timeout(std::chrono::seconds(30));
+
+            auto future = request.post(kEndpoint);
+            m_task.spawn(
+                "Updating rated level ranking data",
+                std::move(future),
+                [this](web::WebResponse response) {
+                    if (!response.ok()) {
+                        retryOrStop("HTTP " + std::to_string(response.code()));
+                        return;
+                    }
+
+                    auto payload = response.string().unwrapOr("");
+                    try {
+                        if (payload.empty() || payload == "-1") {
+                            throw std::runtime_error("Geometry Dash server rejected the search");
+                        }
+                        auto parts = split(payload, '#');
+                        if (parts.size() < 4) {
+                            throw std::runtime_error("Unexpected level-search response format");
+                        }
+
+                        auto ids = extractLevelIDs(parts[0]);
+                        auto pageInfo = split(parts[3], ':');
+                        if (pageInfo.size() < 3) {
+                            throw std::runtime_error("Missing page information");
+                        }
+
+                        int total = 0;
+                        int offset = 0;
+                        int amount = 0;
+                        if (!parseInt(pageInfo[0], total) ||
+                            !parseInt(pageInfo[1], offset) ||
+                            !parseInt(pageInfo[2], amount) ||
+                            total < 0 || amount <= 0) {
+                            throw std::runtime_error("Invalid page information");
+                        }
+
+                        if (m_page == 0) m_total = static_cast<std::size_t>(total);
+                        if (ids.size() > 0) {
+                            auto& target = m_working[m_group];
+                            target.insert(target.end(), ids.begin(), ids.end());
+                        }
+
+                        auto expectedPages = (m_total + 9) / 10;
+                        if (m_page + 1 < expectedPages) {
+                            ++m_page;
+                        }
+                        else {
+                            m_working[m_group].shrink_to_fit();
+                            ++m_group;
+                            m_page = 0;
+                            m_total = 0;
+                        }
+
+                        m_retryCount = 0;
+                        saveProgress();
+                        scheduleNext();
+                    }
+                    catch (std::exception const& error) {
+                        retryOrStop(error.what());
+                    }
+                }
+            );
+        }
+
+        void retryOrStop(std::string const& reason) {
+            if (m_retryCount++ < 4) {
+                log::warn("Universal Level Rank request failed; retrying: {}", reason);
+                scheduleNext();
+                return;
+            }
+            m_fetching = false;
+            saveProgress();
+            log::warn(
+                "Universal Level Rank data update paused at group {} page {}: {}",
+                m_group, m_page, reason
+            );
+        }
+    };
 
     std::string formatRank(std::size_t rank) {
         std::string digits = std::to_string(rank);
@@ -65,24 +379,6 @@ namespace {
             digits.insert(static_cast<std::size_t>(pos), ",");
         }
         return digits;
-    }
-
-    std::optional<std::size_t> getRankForLevel(int levelID) {
-        auto groups = loadOrderedGroups();
-        GroupCounts counts{};
-        for (std::size_t i = 0; i < groups.size(); ++i) {
-            counts[i] = groups[i].size();
-        }
-
-        for (std::size_t group = 0; group < groups.size(); ++group) {
-            auto const& ids = groups[group];
-            auto found = std::find(ids.begin(), ids.end(), levelID);
-            if (found != ids.end()) {
-                auto position = static_cast<std::size_t>(std::distance(ids.begin(), found));
-                return globalRank(static_cast<DifficultyGroup>(group), position, counts);
-            }
-        }
-        return std::nullopt;
     }
 }
 
@@ -96,13 +392,20 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
 
         if (!m_level) return;
         auto levelID = static_cast<int>(m_level->m_levelID);
-        auto rank = getRankForLevel(levelID);
+        auto& database = RankDatabase::get();
+        auto rank = database.rankFor(levelID);
 
-        // Keep the feature visibly present before a ranking dataset is configured.
-        // Never invent a numeric rank for an unlisted level.
-        auto labelText = rank
-            ? std::string("RANK: #") + formatRank(*rank)
-            : std::string("RANK: NOT SET");
+        std::string labelText;
+        if (rank) {
+            labelText = "RANK: #" + formatRank(*rank);
+        }
+        else if (!database.isReady()) {
+            labelText = "RANK: UPDATING";
+        }
+        else {
+            labelText = "RANK: NOT FOUND";
+        }
+
         auto label = CCLabelBMFont::create(labelText.c_str(), "goldFont.fnt");
         if (!label) return;
 
@@ -115,5 +418,6 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
 };
 
 $on_mod(Loaded) {
-    log::info("Universal Level Rank loaded. Add ordered level IDs in the mod settings to enable rank labels.");
+    log::info("Universal Level Rank loaded; checking cached rankings and starting refresh if needed.");
+    RankDatabase::get().initialize();
 }
