@@ -52,7 +52,7 @@ def request_page(diff: str, page: int) -> str:
         data=body,
         headers={
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "UniversalLevelRankDataBuilder/1.0",
+            "User-Agent": "",
         },
         method="POST",
     )
