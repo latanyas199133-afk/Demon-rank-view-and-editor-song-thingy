@@ -13,6 +13,7 @@
 #include "rank_order.hpp"
 
 using namespace geode::prelude;
+using namespace universal_rank;
 
 namespace {
     using LevelIDs = std::vector<int>;
