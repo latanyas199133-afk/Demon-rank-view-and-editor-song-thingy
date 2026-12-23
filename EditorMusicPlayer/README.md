@@ -1,14 +1,20 @@
 # Editor Music Player
 
 ## Goal
-Allow the currently selected main-menu song to be played from inside the Geometry Dash level editor.
+Play the main-menu music track that was active when entering the Geometry Dash editor.
 
-## Planned behavior
-- A compact editor control to play/pause the selected menu song.
-- Volume adjustment.
-- Optional looping.
-- Stop/cleanup safely when leaving the editor or changing the selected song.
-- Do not interrupt unrelated game audio or leave stale playback channels behind.
+## Current implementation
+- Captures the active menu music path from `FMODAudioEngine` when the menu initializes.
+- Adds compact `MUSIC` and `STOP` controls to the editor UI.
+- `MUSIC` starts playback, then toggles pause/resume.
+- `STOP` stops the preview.
+- Stops the preview when the editor UI exits.
+- Uses the Geometry Dash 2.2081 FMODAudioEngine bindings for the playback calls.
 
-## Implementation status
-Not implemented yet. The next step is to inspect the exact 2.2081 / Geode 5.8.2 audio and editor APIs and establish a buildable Android64 Geode template before adding hooks.
+## Not yet verified
+- Android64 compilation against Geode 5.8.2.
+- In-game control placement and touch behavior.
+- Whether channel 0 is isolated from other music uses in every editor transition.
+- Volume control and a user-facing loop setting are not included in this first implementation.
+
+Do not treat this as release-ready until the Android build and live editor behavior have been checked.
