@@ -439,12 +439,18 @@ namespace {
 class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
     void setupLevelInfo() {
         LevelInfoLayer::setupLevelInfo();
+        refreshRankLabel(0.f);
+        // The ranking download may finish while this level-info screen is open.
+        // Recompute the label periodically instead of leaving stale UPDATING text.
+        this->schedule(schedule_selector(UniversalRankLevelInfo::refreshRankLabel), 1.f);
+    }
 
+    void refreshRankLabel(float) {
         if (auto oldLabel = this->getChildByID("universal-level-rank-label")) {
             oldLabel->removeFromParentAndCleanup(true);
         }
-
         if (!m_level) return;
+
         auto levelID = static_cast<int>(m_level->m_levelID);
         auto& database = RankDatabase::get();
         auto rank = database.rankFor(levelID);
@@ -465,7 +471,6 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
 
         auto label = CCLabelBMFont::create(labelText.c_str(), "goldFont.fnt");
         if (!label) return;
-
         auto winSize = CCDirector::sharedDirector()->getWinSize();
         label->setScale(0.5f);
         label->setPosition({winSize.width / 2.f, winSize.height - 48.f});
