@@ -109,7 +109,7 @@ namespace {
             if (m_initialized) return;
             m_initialized = true;
             loadSnapshot();
-            loadProgress();
+            bool hasProgress = loadProgress();
 
             auto now = std::chrono::system_clock::now();
             bool stale = !m_ready ||
