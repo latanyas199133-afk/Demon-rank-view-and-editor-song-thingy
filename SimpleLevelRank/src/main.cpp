@@ -12,7 +12,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -265,12 +264,12 @@ namespace {
         }
 
         void scheduleNext() {
-            std::thread([this] {
-                std::this_thread::sleep_for(std::chrono::milliseconds(650));
-                Loader::get()->queueInMainThread([this] {
+            async::spawn(
+                arc::sleep(asp::Duration::fromSecs(1)),
+                [this] {
                     requestNext();
-                });
-            }).detach();
+                }
+            );
         }
 
         void requestNext() {
