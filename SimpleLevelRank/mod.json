@@ -7,5 +7,43 @@
   "name": "Universal Level Rank",
   "version": "1.0.0",
   "developer": "Latanya",
-  "description": "Shows a continuous level rank across difficulty groups."
+  "description": "Shows a continuous level rank across difficulty groups.",
+  "settings": {
+    "demon-order": {
+      "name": "Demon level order",
+      "description": "Comma-separated level IDs in rank order (highest rank first).",
+      "type": "string",
+      "default": ""
+    },
+    "insane-order": {
+      "name": "Insane level order",
+      "description": "Comma-separated level IDs in rank order.",
+      "type": "string",
+      "default": ""
+    },
+    "harder-order": {
+      "name": "Harder level order",
+      "description": "Comma-separated level IDs in rank order.",
+      "type": "string",
+      "default": ""
+    },
+    "hard-order": {
+      "name": "Hard level order",
+      "description": "Comma-separated level IDs in rank order.",
+      "type": "string",
+      "default": ""
+    },
+    "normal-order": {
+      "name": "Normal level order",
+      "description": "Comma-separated level IDs in rank order.",
+      "type": "string",
+      "default": ""
+    },
+    "easy-order": {
+      "name": "Easy level order",
+      "description": "Comma-separated level IDs in rank order.",
+      "type": "string",
+      "default": ""
+    }
+  }
 }
