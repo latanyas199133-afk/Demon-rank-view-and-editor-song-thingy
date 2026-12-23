@@ -2,6 +2,10 @@ name: Refresh Universal Level Rank data
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "scripts/build_rankings.py"
+      - ".github/workflows/refresh-rankings.yml"
   schedule:
     - cron: "17 6 * * *"
 
