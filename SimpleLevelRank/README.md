@@ -25,11 +25,11 @@ Geometry Dash does not publish an official universal rank ordering for all rated
 ## Data collection and caching
 - Searches rated levels only (`star=1`).
 - Excludes Auto and unrated/N/A levels by requesting the six supported difficulty groups.
-- Downloads pages in the background with a short delay between requests.
+- Downloads pages in the background with a one-second pause between requests to avoid hammering the game server. The first complete scan can take a while because the official server returns only 10 levels per page.
 - Caches completed ranking data in the mod's Geode save directory.
 - Resumes an interrupted download from its saved progress.
 - Refreshes the cache after seven days, while continuing to use the previous complete snapshot during the refresh.
-- If no complete snapshot exists yet, the label shows `RANK: UPDATING`; it never invents a numeric rank.
+- If no complete snapshot exists yet, the label shows `RANK: UPDATING`; it never invents a numeric rank. The previous complete snapshot remains usable while a weekly refresh is in progress.
 
 ## Source
 Geometry Dash's `getGJLevels21.php` endpoint. The query uses recent search only as a pagination mechanism; results are sorted by level ID locally before ranks are assigned.
