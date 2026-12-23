@@ -191,7 +191,7 @@ namespace {
             if (!std::getline(in, header) || header != "ULRANKS1") return;
 
             long long timestamp = 0;
-            if (!(in >> timestamp)) return;
+            if (!(in >> timestamp)) return false;
             std::string line;
             std::getline(in, line);
 
