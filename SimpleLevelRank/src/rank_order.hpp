@@ -23,7 +23,7 @@ using GroupCounts = std::array<std::size_t, static_cast<std::size_t>(DifficultyG
 // Returns a 1-based global rank for a zero-based position within a group.
 // The caller must supply the number of levels in every preceding group and
 // the level's zero-based position in its own already-sorted group.
-inline std::optional<std::size_t> globalRank(
+constexpr std::optional<std::size_t> globalRank(
     DifficultyGroup group,
     std::size_t zeroBasedPosition,
     const GroupCounts& counts
