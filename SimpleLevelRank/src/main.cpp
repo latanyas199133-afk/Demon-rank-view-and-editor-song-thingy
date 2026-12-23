@@ -330,8 +330,32 @@ namespace {
                             throw std::runtime_error("Invalid page information");
                         }
 
-                        if (m_page == 0) m_total = static_cast<std::size_t>(total);
-                        if (ids.size() > 0) {
+                        if (offset != static_cast<int>(m_page * 10) || amount != 10) {
+                            throw std::runtime_error("Server pagination offset did not match the requested page");
+                        }
+                        if (m_page == 0) {
+                            m_total = static_cast<std::size_t>(total);
+                        }
+                        else if (static_cast<std::size_t>(total) != m_total) {
+                            // A changing total means new ratings shifted the recent-search pages.
+                            // Restart this tier rather than publish a dataset with skipped entries.
+                            m_working[m_group].clear();
+                            m_page = 0;
+                            m_total = 0;
+                            m_retryCount = 0;
+                            saveProgress();
+                            scheduleNext();
+                            return;
+                        }
+
+                        auto expectedOnPage = std::min<std::size_t>(
+                            10, m_total > static_cast<std::size_t>(offset)
+                                ? m_total - static_cast<std::size_t>(offset) : 0
+                        );
+                        if (ids.size() != expectedOnPage) {
+                            throw std::runtime_error("Server returned an incomplete page of rated levels");
+                        }
+                        if (!ids.empty()) {
                             auto& target = m_working[m_group];
                             target.insert(target.end(), ids.begin(), ids.end());
                         }
