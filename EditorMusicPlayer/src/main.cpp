@@ -59,36 +59,47 @@ class $modify(EditorMusicMenuLayer, MenuLayer) {
     }
 };
 
-// Attach controls after the pause layer has fully entered the scene.
-// This avoids creating interactive nodes from customSetup while the base
-// pause-layer initialization is still constructing its own menus.
+// Add the controls from customSetup, but defer node creation until the
+// current pause-layer setup call has completely returned. EditorPauseLayer
+// does not provide its own onEnter implementation on every platform, so an
+// onEnter hook is not a reliable insertion point here.
 class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
-    void onEnter() {
-        EditorPauseLayer::onEnter();
+    void customSetup() {
+        EditorPauseLayer::customSetup();
 
-        if (this->getChildByID("editor-music-player-pause-controls")) return;
+        auto self = Ref<EditorMusicPauseLayer>(this);
+        Loader::get()->queueInMainThread([self] {
+            if (!self || self->getChildByID("editor-music-player-pause-controls")) return;
 
-        auto winSize = CCDirector::sharedDirector()->getWinSize();
-        auto menu = CCMenu::create();
-        if (!menu) return;
-        menu->setID("editor-music-player-pause-controls"_spr);
-        menu->setPosition({winSize.width * 0.5f + 150.f, winSize.height * 0.5f + 54.f});
+            auto winSize = CCDirector::sharedDirector()->getWinSize();
+            auto menu = CCMenu::create();
+            if (!menu) return;
+            menu->setID("editor-music-player-pause-controls"_spr);
+            menu->setPosition({winSize.width * 0.5f + 150.f, winSize.height * 0.5f + 54.f});
 
-        auto makeButton = [this, menu](char const* text, float y, SEL_MenuHandler callback) {
-            auto sprite = ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f);
-            if (!sprite) return;
-            auto button = CCMenuItemSpriteExtra::create(sprite, this, callback);
-            if (!button) return;
-            button->setPosition({0.f, y});
-            menu->addChild(button);
-        };
+            auto makeButton = [self, menu](char const* text, float y, SEL_MenuHandler callback) {
+                auto sprite = ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f);
+                if (!sprite) return;
+                auto button = CCMenuItemSpriteExtra::create(sprite, self, callback);
+                if (!button) return;
+                button->setPosition({0.f, y});
+                menu->addChild(button);
+            };
 
-        makeButton("MUSIC", 32.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
-        makeButton("STOP", 6.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
-        makeButton("VOL +", -20.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-        makeButton("VOL -", -46.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
-        makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -72.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-        this->addChild(menu, 1000);
+            makeButton("MUSIC", 32.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
+            makeButton("STOP", 6.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
+            makeButton("VOL +", -20.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
+            makeButton("VOL -", -46.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
+            makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -72.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+
+            auto title = CCLabelBMFont::create("MENU MUSIC", "goldFont.fnt");
+            if (title) {
+                title->setScale(0.45f);
+                title->setPosition({0.f, 58.f});
+                menu->addChild(title);
+            }
+            self->addChild(menu, 1000);
+        });
     }
 
     void onToggleEditorMusic(CCObject*) {
