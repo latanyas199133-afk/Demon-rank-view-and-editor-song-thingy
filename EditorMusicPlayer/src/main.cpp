@@ -59,74 +59,58 @@ class $modify(EditorMusicMenuLayer, MenuLayer) {
     }
 };
 
-// The controls live in the editor's pause popup, not over the editing canvas.
+// Attach controls after the pause layer has fully entered the scene.
+// This avoids creating interactive nodes from customSetup while the base
+// pause-layer initialization is still constructing its own menus.
 class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
-    void customSetup() {
-        EditorPauseLayer::customSetup();
+    void onEnter() {
+        EditorPauseLayer::onEnter();
+
+        if (this->getChildByID("editor-music-player-pause-controls")) return;
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
         auto menu = CCMenu::create();
+        if (!menu) return;
         menu->setID("editor-music-player-pause-controls"_spr);
-        menu->setPosition({winSize.width / 2.f + 142.f, winSize.height / 2.f - 22.f});
+        menu->setPosition({winSize.width * 0.5f + 150.f, winSize.height * 0.5f + 54.f});
 
         auto makeButton = [this, menu](char const* text, float y, SEL_MenuHandler callback) {
-            auto button = CCMenuItemSpriteExtra::create(
-                ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f),
-                this,
-                callback
-            );
+            auto sprite = ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f);
+            if (!sprite) return;
+            auto button = CCMenuItemSpriteExtra::create(sprite, this, callback);
+            if (!button) return;
             button->setPosition({0.f, y});
             menu->addChild(button);
         };
 
-        makeButton("MUSIC", 42.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
-        makeButton("STOP", 10.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
-        makeButton("VOL +", -22.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-        makeButton("VOL -", -54.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
-        makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -86.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-
+        makeButton("MUSIC", 32.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
+        makeButton("STOP", 6.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
+        makeButton("VOL +", -20.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
+        makeButton("VOL -", -46.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
+        makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -72.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
         this->addChild(menu, 1000);
     }
 
     void onToggleEditorMusic(CCObject*) {
         auto* audio = FMODAudioEngine::sharedEngine();
-        if (!s_editorMusicStarted) {
-            playMenuMusic();
-            return;
-        }
-
+        if (!s_editorMusicStarted) { playMenuMusic(); return; }
         if (s_editorMusicPaused) {
             audio->resumeMusic(kEditorMusicChannel);
             s_editorMusicPaused = false;
-        }
-        else {
+        } else {
             audio->pauseMusic(kEditorMusicChannel);
             s_editorMusicPaused = true;
         }
     }
-
-    void onStopEditorMusic(CCObject*) {
-        stopEditorMusic();
-    }
-
+    void onStopEditorMusic(CCObject*) { stopEditorMusic(); }
     void onVolumeUp(CCObject*) {
         s_musicVolume = std::min(1.f, s_musicVolume + 0.1f);
-        if (s_editorMusicStarted) {
-            FMODAudioEngine::sharedEngine()->setChannelVolume(
-                kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
-            );
-        }
+        if (s_editorMusicStarted) FMODAudioEngine::sharedEngine()->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
     }
-
     void onVolumeDown(CCObject*) {
         s_musicVolume = std::max(0.f, s_musicVolume - 0.1f);
-        if (s_editorMusicStarted) {
-            FMODAudioEngine::sharedEngine()->setChannelVolume(
-                kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
-            );
-        }
+        if (s_editorMusicStarted) FMODAudioEngine::sharedEngine()->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
     }
-
     void onToggleLoop(CCObject*) {
         s_loopMusic = !s_loopMusic;
         if (s_editorMusicStarted) {
@@ -138,12 +122,6 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 s_editorMusicPaused = true;
             }
         }
-        FLAlertLayer::create(
-            "Editor Music Player",
-            s_loopMusic ? "Looping enabled. Reopen the pause menu to refresh the button label." :
-                          "Looping disabled. Reopen the pause menu to refresh the button label.",
-            "OK"
-        )->show();
     }
 };
 
