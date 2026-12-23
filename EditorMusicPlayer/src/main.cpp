@@ -143,7 +143,16 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             makeButton("STOP", -88.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
             makeButton("VOL -", -15.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
             makeButton("VOL +", 58.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-            makeButton("LOOP", 137.f, 0.f, 66.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+            // Show the active loop state directly on the control.
+            auto loopSprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
+            if (loopSprite) {
+                auto loopButton = CCMenuItemSpriteExtra::create(loopSprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+                if (loopButton) {
+                    loopButton->setPosition({137.f, 0.f});
+                    loopButton->setID("editor-music-player-loop-button");
+                    menu->addChild(loopButton);
+                }
+            }
 
             auto title = CCLabelBMFont::create("EDITOR MUSIC", "goldFont.fnt");
             if (title) {
@@ -206,6 +215,21 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
     }
     void onToggleLoop(CCObject*) {
         s_loopMusic = !s_loopMusic;
+        // Rebuild the loop control so its ON/OFF state updates immediately.
+        if (auto menu = this->getChildByID("editor-music-player-pause-controls")) {
+            if (auto oldButton = menu->getChildByID("editor-music-player-loop-button")) {
+                oldButton->removeFromParentAndCleanup(true);
+            }
+            auto sprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
+            if (sprite) {
+                auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+                if (button) {
+                    button->setPosition({137.f, 0.f});
+                    button->setID("editor-music-player-loop-button");
+                    menu->addChild(button);
+                }
+            }
+        }
         if (s_editorMusicStarted) {
             bool wasPaused = s_editorMusicPaused;
             auto* audio = FMODAudioEngine::sharedEngine();
