@@ -1,0 +1,11 @@
+{
+  "geode": ">=5.8.2",
+  "gd": {
+    "android": "2.2081"
+  },
+  "id": "latanya.universal-level-rank",
+  "name": "Universal Level Rank",
+  "version": "1.0.0",
+  "developer": "Latanya",
+  "description": "Shows a continuous level rank across difficulty groups."
+}
