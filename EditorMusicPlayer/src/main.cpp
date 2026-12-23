@@ -48,6 +48,27 @@ namespace {
         audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
     }
 
+    void refreshStatus(CCNode* root) {
+        if (!root) return;
+        auto menu = root->getChildByID("editor-music-player-pause-controls");
+        if (!menu) return;
+        if (auto old = menu->getChildByID("editor-music-player-status")) {
+            old->removeFromParentAndCleanup(true);
+        }
+        char const* state = !s_editorMusicStarted ? "STOPPED" :
+            (s_editorMusicPaused ? "PAUSED" : "PLAYING");
+        auto volume = static_cast<int>(s_musicVolume * 100.f + 0.5f);
+        std::string status = std::string(state) + "  |  LOOP " +
+            (s_loopMusic ? "ON" : "OFF") + "  |  VOL " +
+            std::to_string(volume) + "%";
+        auto label = CCLabelBMFont::create(status.c_str(), "goldFont.fnt");
+        if (!label) return;
+        label->setScale(0.31f);
+        label->setPosition({0.f, -22.f});
+        label->setID("editor-music-player-status");
+        menu->addChild(label);
+    }
+
     void stopEditorMusic() {
         if (s_editorMusicStarted) {
             FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
@@ -93,7 +114,8 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             if (!menu) return;
             menu->setID("editor-music-player-pause-controls"_spr);
             // One horizontal dock centered at the top of the pause overlay.
-            menu->setPosition({winSize.width * 0.5f, winSize.height - 54.f});
+            menu->setPosition({winSize.width * 0.5f, winSize.height - 58.f});
+            menu->setScale(std::min(1.f, std::max(0.7f, (winSize.width - 20.f) / 390.f)));
 
             auto makeButton = [self, menu](char const* text, float x, float y, float width, SEL_MenuHandler callback) {
                 auto sprite = ButtonSprite::create(text, width, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
@@ -117,6 +139,7 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 menu->addChild(title);
             }
             self->addChild(menu, 1000);
+            refreshStatus(self);
             // Restore the editor track after the pause layer has finished its own audio setup.
             keepEditorMusicPlaying();
         });
@@ -137,10 +160,12 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
     void onVolumeUp(CCObject*) {
         s_musicVolume = std::min(1.f, s_musicVolume + 0.1f);
         if (s_editorMusicStarted) FMODAudioEngine::sharedEngine()->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
+        refreshStatus(this);
     }
     void onVolumeDown(CCObject*) {
         s_musicVolume = std::max(0.f, s_musicVolume - 0.1f);
         if (s_editorMusicStarted) FMODAudioEngine::sharedEngine()->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
+        refreshStatus(this);
     }
     void onToggleLoop(CCObject*) {
         s_loopMusic = !s_loopMusic;
@@ -153,6 +178,7 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
                 s_editorMusicPaused = true;
             }
         }
+        refreshStatus(this);
     }
 };
 
