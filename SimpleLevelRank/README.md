@@ -16,3 +16,8 @@ The cross-difficulty order is defined above. Before implementing lookup, choose 
 
 ## UI
 Minimal text only: `RANK: #<number>`. No extra stats panel.
+
+## Implementation status
+- Continuous rank arithmetic is implemented in `src/rank_order.hpp`.
+- Compile-time checks cover the 500-Demon example, the first Insane rank (#501), and the next group offset.
+- The in-game level-page label and level-ID-to-rank dataset are not implemented yet. They remain blocked until the within-difficulty ordering rule and source are defined.
