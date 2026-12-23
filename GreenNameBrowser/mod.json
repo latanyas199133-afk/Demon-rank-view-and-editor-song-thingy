@@ -1,0 +1,11 @@
+{
+  "geode": "5.8.2",
+  "gd": {
+    "android": "2.2081"
+  },
+  "id": "latanya.green-name-level-browser",
+  "name": "Green Name Level Browser",
+  "version": "0.1.0",
+  "developer": "Latanya",
+  "description": "Find unregistered creators from the Geometry Dash creator leaderboard."
+}
