@@ -10,6 +10,16 @@
 
 using namespace geode::prelude;
 
+class $modify(GreenNameBrowserMenuLayer, MenuLayer) {
+public:
+    bool init();
+    void onOpenGreenCreators(CCObject*);
+    void onSelectGreenCreator(CCObject*);
+    void onCloseGreenCreators(CCObject*);
+    void onPreviousCreatorPage(CCObject*);
+    void onNextCreatorPage(CCObject*);
+};
+
 namespace {
     struct GreenCreator {
         int userID = 0;
@@ -289,16 +299,6 @@ namespace {
                     return;
                 }
              
-
-class $modify(GreenNameBrowserMenuLayer, MenuLayer) {
-public:
-    bool init();
-    void onOpenGreenCreators(CCObject*);
-    void onSelectGreenCreator(CCObject*);
-    void onCloseGreenCreators(CCObject*);
-    void onPreviousCreatorPage(CCObject*);
-    void onNextCreatorPage(CCObject*);
-};
 
  bool GreenNameBrowserMenuLayer::init() {
     if (!MenuLayer::init()) return false;
