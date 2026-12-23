@@ -23,7 +23,7 @@ jobs:
         with:
           path: EditorMusicPlayer
           target: Android64
-          sdk: given
+          sdk: v5.8.2
       - uses: actions/upload-artifact@v4
         with:
           name: editor-music-player-android64
