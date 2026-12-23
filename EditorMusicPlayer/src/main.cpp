@@ -214,38 +214,47 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
         refreshStatus(this);
     }
     void onToggleLoop(CCObject*) {
+        // Defer rebuilding the clicked menu item until its callback has returned.
+        // Removing a CCMenuItem from inside its own activation callback can leave
+        // the old sprite visible or interfere with the next tap on Android.
         s_loopMusic = !s_loopMusic;
-        // Rebuild the loop control so its ON/OFF state updates immediately.
-        if (auto menu = this->getChildByID("editor-music-player-pause-controls")) {
-            if (auto oldButton = menu->getChildByID("editor-music-player-loop-button")) {
-                oldButton->removeFromParentAndCleanup(true);
-            }
-            auto sprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
-            if (sprite) {
-                auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-                if (button) {
-                    button->setPosition({137.f, 0.f});
-                    button->setID("editor-music-player-loop-button");
-                    menu->addChild(button);
-                }
-            }
-        }
-        if (s_editorMusicStarted) {
-            bool wasPaused = s_editorMusicPaused;
+        bool restartTrack = s_editorMusicStarted;
+        bool wasPaused = s_editorMusicPaused;
+        if (restartTrack) {
             auto* audio = FMODAudioEngine::sharedEngine();
             if (!audio->getActiveMusic(kEditorMusicChannel).empty()) {
                 s_savedMusicPositionMs = audio->getMusicTimeMS(kEditorMusicChannel);
             }
-            auto resumePosition = s_savedMusicPositionMs;
-            stopEditorMusic();
-            s_savedMusicPositionMs = resumePosition;
-            playMenuMusic();
-            if (wasPaused && s_editorMusicStarted) {
-                FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
-                s_editorMusicPaused = true;
-            }
         }
-        refreshStatus(this);
+        auto resumePosition = s_savedMusicPositionMs;
+        auto self = Ref<EditorMusicPauseLayer>(this);
+        Loader::get()->queueInMainThread([self, restartTrack, wasPaused, resumePosition] {
+            if (!self) return;
+            if (auto menu = self->getChildByID("editor-music-player-pause-controls")) {
+                if (auto oldButton = menu->getChildByID("editor-music-player-loop-button")) {
+                    oldButton->removeFromParentAndCleanup(true);
+                }
+                auto sprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
+                if (sprite) {
+                    auto button = CCMenuItemSpriteExtra::create(sprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+                    if (button) {
+                        button->setPosition({137.f, 0.f});
+                        button->setID("editor-music-player-loop-button");
+                        menu->addChild(button);
+                    }
+                }
+            }
+            if (restartTrack) {
+                stopEditorMusic();
+                s_savedMusicPositionMs = resumePosition;
+                playMenuMusic();
+                if (wasPaused && s_editorMusicStarted) {
+                    FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
+                    s_editorMusicPaused = true;
+                }
+            }
+            refreshStatus(self);
+        });
     }
 };
 
