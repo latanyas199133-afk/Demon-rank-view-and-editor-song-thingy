@@ -7,6 +7,7 @@
 #include <chrono>
 #include <ctime>
 #include <fstream>
+#include <filesystem>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -171,10 +172,10 @@ namespace {
         bool m_fetching = false;
         std::chrono::system_clock::time_point m_snapshotTime{};
 
-        ghc::filesystem::path snapshotPath() const {
+        std::filesystem::path snapshotPath() const {
             return Mod::get()->getSaveDir() / "rankings-cache.txt";
         }
-        ghc::filesystem::path progressPath() const {
+        std::filesystem::path progressPath() const {
             return Mod::get()->getSaveDir() / "rankings-progress.txt";
         }
 
