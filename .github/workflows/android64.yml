@@ -7,6 +7,7 @@ on:
     paths:
       - "EditorMusicPlayer/**"
       - "SimpleLevelRank/**"
+      - "GreenNameBrowser/**"
       - ".github/workflows/android64.yml"
   workflow_dispatch:
 
@@ -44,4 +45,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: universal-level-rank-android64
+          path: ${{ steps.build.outputs.build-output }}
+
+  build-green-name-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Green Name Level Browser for Android64
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          path: GreenNameBrowser
+          target: Android64
+          sdk: v5.8.2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: green-name-level-browser-android64
           path: ${{ steps.build.outputs.build-output }}
