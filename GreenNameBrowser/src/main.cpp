@@ -223,7 +223,7 @@ namespace {
                 }
 
                 std::ostringstream message;
-                message << "Creator ID: " << userID << "\\n\\n";
+                message << "Creator ID: " << userID << "\n\n";
                 std::size_t count = 0;
                 for (auto const& record : split(sections[0], '|')) {
                     if (record.empty()) continue;
@@ -244,19 +244,19 @@ namespace {
                     auto demon = values.find(17);
                     if (demon != values.end() && demon->second == "1") message << "  DEMON";
                     else if (stars != values.end() && stars->second != "0") message << "  " << stars->second << " stars";
-                    message << "\\n";
+                    message << "\n";
                     ++count;
                 }
 
                 auto pageInfo = split(sections[3], ':');
                 int total = 0;
                 if (!pageInfo.empty()) readInt(pageInfo[0], total);
-                message << "\\nShowing " << count << " levels on this page.";
+                message << "\nShowing " << count << " levels on this page.";
                 if (total > static_cast<int>(count)) {
-                    message << "\\nTotal uploaded levels: " << total << ".";
-                    message << "\\nOnly the first page is shown for now.";
+                    message << "\nTotal uploaded levels: " << total << ".";
+                    message << "\nOnly the first page is shown for now.";
                 }
-                if (count == 0) message << "\\nNo public levels were returned for this creator.";
+                if (count == 0) message << "\nNo public levels were returned for this creator.";
                 FLAlertLayer::create("Creator Levels", message.str(), "OK")->show();
             }
         );
@@ -308,7 +308,7 @@ bool GreenNameBrowserMenuLayer::init() {
     menu->setPosition({ winSize.width - 67.f, winSize.height * 0.5f - 42.f });
 
     auto sprite = ButtonSprite::create(
-        "GREEN\\nCREATORS", 92, 0, 0.7f, true,
+        "GREEN\nCREATORS", 92, 0, 0.7f, true,
         "goldFont.fnt", "GJ_button_01.png", 16.f
     );
     if (sprite) {
