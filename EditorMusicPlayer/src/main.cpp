@@ -143,14 +143,22 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             makeButton("STOP", -88.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
             makeButton("VOL -", -15.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
             makeButton("VOL +", 58.f, 0.f, 62.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
-            // Show the active loop state directly on the control.
-            auto loopSprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
-            if (loopSprite) {
-                auto loopButton = CCMenuItemSpriteExtra::create(loopSprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-                if (loopButton) {
-                    loopButton->setPosition({137.f, 0.f});
-                    loopButton->setID("editor-music-player-loop-button");
-                    menu->addChild(loopButton);
+            // Keep both state buttons alive and switch visibility on tap.
+            // This avoids replacing the currently-clicked CCMenuItem on Android.
+            auto loopOnSprite = ButtonSprite::create("LOOP ON", 88.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
+            auto loopOffSprite = ButtonSprite::create("LOOP OFF", 88.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
+            if (loopOnSprite && loopOffSprite) {
+                auto loopOnButton = CCMenuItemSpriteExtra::create(loopOnSprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+                auto loopOffButton = CCMenuItemSpriteExtra::create(loopOffSprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
+                if (loopOnButton && loopOffButton) {
+                    loopOnButton->setPosition({137.f, 0.f});
+                    loopOffButton->setPosition({137.f, 0.f});
+                    loopOnButton->setID("editor-music-player-loop-on-button");
+                    loopOffButton->setID("editor-music-player-loop-off-button");
+                    loopOnButton->setVisible(s_loopMusic);
+                    loopOffButton->setVisible(!s_loopMusic);
+                    menu->addChild(loopOnButton);
+                    menu->addChild(loopOffButton);
                 }
             }
 
@@ -214,10 +222,19 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
         refreshStatus(this);
     }
     void onToggleLoop(CCObject*) {
-        // Defer rebuilding the clicked menu item until its callback has returned.
-        // Removing a CCMenuItem from inside its own activation callback can leave
-        // the old sprite visible or interfere with the next tap on Android.
+        // Update two persistent buttons instead of destroying the clicked item.
+        // This keeps the visible ON/OFF state reliable on Android touch input.
         s_loopMusic = !s_loopMusic;
+        auto menu = this->getChildByID("editor-music-player-pause-controls");
+        if (menu) {
+            if (auto onButton = menu->getChildByID("editor-music-player-loop-on-button")) {
+                onButton->setVisible(s_loopMusic);
+            }
+            if (auto offButton = menu->getChildByID("editor-music-player-loop-off-button")) {
+                offButton->setVisible(!s_loopMusic);
+            }
+        }
+
         bool restartTrack = s_editorMusicStarted;
         bool wasPaused = s_editorMusicPaused;
         if (restartTrack) {
@@ -227,34 +244,16 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             }
         }
         auto resumePosition = s_savedMusicPositionMs;
-        auto self = Ref<EditorMusicPauseLayer>(this);
-        Loader::get()->queueInMainThread([self, restartTrack, wasPaused, resumePosition] {
-            if (!self) return;
-            if (auto menu = self->getChildByID("editor-music-player-pause-controls")) {
-                if (auto oldButton = menu->getChildByID("editor-music-player-loop-button")) {
-                    oldButton->removeFromParentAndCleanup(true);
-                }
-                auto sprite = ButtonSprite::create(s_loopMusic ? "LOOP: ON" : "LOOP: OFF", 82.f, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 16.f);
-                if (sprite) {
-                    auto button = CCMenuItemSpriteExtra::create(sprite, self, menu_selector(EditorMusicPauseLayer::onToggleLoop));
-                    if (button) {
-                        button->setPosition({137.f, 0.f});
-                        button->setID("editor-music-player-loop-button");
-                        menu->addChild(button);
-                    }
-                }
+        if (restartTrack) {
+            stopEditorMusic();
+            s_savedMusicPositionMs = resumePosition;
+            playMenuMusic();
+            if (wasPaused && s_editorMusicStarted) {
+                FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
+                s_editorMusicPaused = true;
             }
-            if (restartTrack) {
-                stopEditorMusic();
-                s_savedMusicPositionMs = resumePosition;
-                playMenuMusic();
-                if (wasPaused && s_editorMusicStarted) {
-                    FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
-                    s_editorMusicPaused = true;
-                }
-            }
-            refreshStatus(self);
-        });
+        }
+        refreshStatus(this);
     }
 };
 
