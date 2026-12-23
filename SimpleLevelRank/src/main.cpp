@@ -81,24 +81,19 @@ namespace {
         std::vector<int> ids;
         for (auto const& level : split(levelSection, '|')) {
             if (level.empty()) continue;
-            auto fields = split(level, ':');
-            for (std::size_t i = 0; i + 1 < fields.size(); i += 2) {
-                if (fields[i] == "1") {
-                    int id = 0;
-                    if (!parseInt(fields[i + 1], id) || id <= 0) {
-                        throw std::runtime_error("Invalid level ID in server response");
-                    }
-                    ids.push_back(id);
-                    break;
-                }
+            auto firstColon = level.find(':');
+            if (firstColon == std::string::npos || level.substr(0, firstColon) != "1") {
+                throw std::runtime_error("Level object is missing its ID field");
             }
-            if (ids.empty() || ids.back() == 0) {
-                // A level object without its ID is not safe to count.
-                if (level.find(":1:") == std::string::npos &&
-                    level.rfind("1:", 0) != 0) {
-                    throw std::runtime_error("Level object is missing its ID field");
-                }
+            auto secondColon = level.find(':', firstColon + 1);
+            if (secondColon == std::string::npos) {
+                throw std::runtime_error("Level object has an incomplete ID field");
             }
+            int id = 0;
+            if (!parseInt(level.substr(firstColon + 1, secondColon - firstColon - 1), id) || id <= 0) {
+                throw std::runtime_error("Invalid level ID in server response");
+            }
+            ids.push_back(id);
         }
         return ids;
     }
