@@ -1,4 +1,5 @@
 name: Android64 builds
+# Pinned to the user's Geometry Dash 2.2081 / Geode 5.8.2 environment.
 
 on:
   push:
