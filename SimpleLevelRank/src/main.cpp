@@ -240,10 +240,18 @@ namespace {
             }
 
             out << "ULRANKS1\n" << timestamp << '\n';
+            std::unordered_set<int> seen;
             for (std::size_t i = 0; i < m_working.size(); ++i) {
                 auto& ids = m_working[i];
                 std::sort(ids.begin(), ids.end());
                 ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+
+                LevelIDs unique;
+                unique.reserve(ids.size());
+                for (int id : ids) {
+                    if (seen.insert(id).second) unique.push_back(id);
+                }
+                ids = std::move(unique);
                 out << kGroupNames[i] << ':' << joinIDs(ids) << '\n';
             }
 
