@@ -5,7 +5,7 @@
   },
   "id": "latanya.green-name-level-browser",
   "name": "Green Name Level Browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "developer": "Latanya",
-  "description": "Find unregistered creators from the Geometry Dash creator leaderboard."
+  "description": "Browse unregistered Geometry Dash creators and view their uploaded public levels."
 }
