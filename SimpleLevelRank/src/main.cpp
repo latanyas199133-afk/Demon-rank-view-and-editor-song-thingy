@@ -59,6 +59,14 @@ namespace {
         return groups;
     }
 
+    std::string formatRank(std::size_t rank) {
+        std::string digits = std::to_string(rank);
+        for (int pos = static_cast<int>(digits.size()) - 3; pos > 0; pos -= 3) {
+            digits.insert(static_cast<std::size_t>(pos), ",");
+        }
+        return digits;
+    }
+
     std::optional<std::size_t> getRankForLevel(int levelID) {
         auto groups = loadOrderedGroups();
         GroupCounts counts{};
@@ -89,15 +97,18 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
         if (!m_level) return;
         auto levelID = static_cast<int>(m_level->m_levelID);
         auto rank = getRankForLevel(levelID);
-        if (!rank) return;
 
-        auto labelText = std::string("RANK: #") + std::to_string(*rank);
+        // Keep the feature visibly present before a ranking dataset is configured.
+        // Never invent a numeric rank for an unlisted level.
+        auto labelText = rank
+            ? std::string("RANK: #") + formatRank(*rank)
+            : std::string("RANK: NOT SET");
         auto label = CCLabelBMFont::create(labelText.c_str(), "goldFont.fnt");
         if (!label) return;
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
         label->setScale(0.5f);
-        label->setPosition({winSize.width / 2.f, winSize.height - 24.f});
+        label->setPosition({winSize.width / 2.f, winSize.height - 48.f});
         label->setID("universal-level-rank-label");
         this->addChild(label, 1000);
     }
