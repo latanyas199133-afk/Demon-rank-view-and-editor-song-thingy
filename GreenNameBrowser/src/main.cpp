@@ -271,25 +271,20 @@ namespace {
             "secret=Wmfd2893gb7&gameVersion=22&binaryVersion=48&dvs=2&type=creators&count=100"
         );
 
+        auto parentRef = Ref<CCNode>(parent);
         s_creatorTask.spawn(
             "Loading unregistered Geometry Dash creators",
             request.post("https://www.boomlings.com/database/getGJScores20.php"),
-            [parent](web::WebResponse response) {
+            [parentRef](web::WebResponse response) {
                 if (!response.ok()) {
-                    FLAlertLayer::create(
-                        "Green Name Levels",
-                        "Geometry Dash did not return the creator leaderboard. Please try again later.",
-                        "OK"
-                    )->show();
+                    FLAlertLayer::create("Green Name Levels",
+                        "Geometry Dash did not return the creator leaderboard. Please try again later.", "OK")->show();
                     return;
                 }
                 auto body = response.string().unwrapOr("");
                 if (body.empty() || body == "-1") {
-                    FLAlertLayer::create(
-                        "Green Name Levels",
-                        "The creator leaderboard returned no usable data.",
-                        "OK"
-                    )->show();
+                    FLAlertLayer::create("Green Name Levels",
+                        "The creator leaderboard returned no usable data.", "OK")->show();
                     return;
                 }
                 s_creators = parseGreenCreators(body);
@@ -298,9 +293,13 @@ namespace {
                         "The creator leaderboard did not return any unregistered creators. Try again later.", "OK")->show();
                     return;
                 }
-             
+                showCreatorPage(parentRef, 0);
+            }
+        );
+    }
+}
 
- bool GreenNameBrowserMenuLayer::init() {
+bool GreenNameBrowserMenuLayer::init() {
     if (!MenuLayer::init()) return false;
     auto winSize = CCDirector::sharedDirector()->getWinSize();
     auto menu = CCMenu::create();
