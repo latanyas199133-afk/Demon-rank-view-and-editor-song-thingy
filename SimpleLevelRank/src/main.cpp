@@ -116,8 +116,16 @@ namespace {
             bool stale = !m_ready ||
                 now - m_snapshotTime > std::chrono::hours(24 * 7);
 
-            if (!hasProgress && !stale) {
-                m_group = kGroupNames.size();
+            if (!hasProgress) {
+                if (stale) {
+                    m_group = 0;
+                    m_page = 0;
+                    m_total = 0;
+                    m_working = {};
+                }
+                else {
+                    m_group = kGroupNames.size();
+                }
             }
             else if (stale && m_group >= kGroupNames.size()) {
                 m_group = 0;
