@@ -227,7 +227,25 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
 
 // Stop the preview when leaving the editor, even if the user exits without using STOP.
 class $modify(EditorMusicEditorUI, EditorUI) {
+    bool init(LevelEditorLayer* editorLayer) {
+        if (!EditorUI::init(editorLayer)) return false;
+        // Track the soundtrack position for the entire editor session, not
+        // just while the pause overlay is visible. The game can clear the
+        // dedicated channel as it builds the pause menu.
+        this->schedule(schedule_selector(EditorMusicEditorUI::trackEditorMusicPosition), 0.2f);
+        return true;
+    }
+
+    void trackEditorMusicPosition(float) {
+        if (!s_editorMusicStarted || s_editorMusicPaused) return;
+        auto* audio = FMODAudioEngine::sharedEngine();
+        if (!audio->getActiveMusic(kEditorMusicChannel).empty()) {
+            s_savedMusicPositionMs = audio->getMusicTimeMS(kEditorMusicChannel);
+        }
+    }
+
     void onExit() {
+        this->unschedule(schedule_selector(EditorMusicEditorUI::trackEditorMusicPosition));
         stopEditorMusic();
         EditorUI::onExit();
     }
