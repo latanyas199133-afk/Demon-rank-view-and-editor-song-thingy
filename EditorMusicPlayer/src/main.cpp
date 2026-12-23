@@ -98,4 +98,13 @@ class $modify(EditorMusicEditorUI, EditorUI) {
         s_editorMusicStarted = false;
         s_editorMusicPaused = false;
     }
+
+    void onExit() {
+        if (s_editorMusicStarted) {
+            FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
+            s_editorMusicStarted = false;
+            s_editorMusicPaused = false;
+        }
+        EditorUI::onExit();
+    }
 };
