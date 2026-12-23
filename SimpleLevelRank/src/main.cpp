@@ -140,15 +140,19 @@ namespace {
         }
 
         std::optional<std::size_t> rankFor(int levelID) const {
-            if (!m_ready) return std::nullopt;
+            // Keep using the last complete snapshot while a refresh runs.
+            // On a first install, completed difficulty groups become usable
+            // immediately instead of waiting for all six groups to finish.
+            auto const& source = m_ready ? m_groups : m_working;
+            auto completedGroups = m_ready ? source.size() : m_group;
 
             GroupCounts counts{};
-            for (std::size_t i = 0; i < m_groups.size(); ++i) {
-                counts[i] = m_groups[i].size();
+            for (std::size_t i = 0; i < completedGroups; ++i) {
+                counts[i] = source[i].size();
             }
 
-            for (std::size_t group = 0; group < m_groups.size(); ++group) {
-                auto const& ids = m_groups[group];
+            for (std::size_t group = 0; group < completedGroups; ++group) {
+                auto const& ids = source[group];
                 auto found = std::lower_bound(ids.begin(), ids.end(), levelID);
                 if (found != ids.end() && *found == levelID) {
                     auto position = static_cast<std::size_t>(
@@ -283,7 +287,7 @@ namespace {
 
         void scheduleNext() {
             std::thread([this] {
-                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
                 geode::queueInMainThread([this] {
                     requestNext();
                 });
@@ -395,7 +399,13 @@ namespace {
                             ++m_page;
                         }
                         else {
-                            m_working[m_group].shrink_to_fit();
+                            auto& completed = m_working[m_group];
+                            std::sort(completed.begin(), completed.end());
+                            completed.erase(
+                                std::unique(completed.begin(), completed.end()),
+                                completed.end()
+                            );
+                            completed.shrink_to_fit();
                             ++m_group;
                             m_page = 0;
                             m_total = 0;
@@ -459,11 +469,8 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
         if (rank) {
             labelText = "RANK: #" + formatRank(*rank);
         }
-        else if (database.isFetching() && !database.isReady()) {
-            labelText = "RANK: CALCULATING";
-        }
         else if (database.isFetching()) {
-            labelText = "RANK: NOT LISTED";
+            labelText = "RANK: CALCULATING";
         }
         else if (!database.isReady()) {
             labelText = "RANK: UNAVAILABLE";
