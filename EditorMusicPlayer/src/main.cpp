@@ -10,6 +10,8 @@ namespace {
     gd::string s_menuMusicPath;
     bool s_editorMusicStarted = false;
     bool s_editorMusicPaused = false;
+    bool s_loopMusic = true;
+    float s_musicVolume = 0.8f;
     constexpr int kEditorMusicChannel = 0;
 
     void playMenuMusic() {
@@ -22,12 +24,14 @@ namespace {
             return;
         }
 
-        FMODAudioEngine::sharedEngine()->playMusic(
+        auto* audio = FMODAudioEngine::sharedEngine();
+        audio->playMusic(
             s_menuMusicPath,
-            true,
+            s_loopMusic,
             0.f,
             kEditorMusicChannel
         );
+        audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
         s_editorMusicStarted = true;
         s_editorMusicPaused = false;
     }
@@ -69,8 +73,32 @@ class $modify(EditorMusicEditorUI, EditorUI) {
             this,
             menu_selector(EditorMusicEditorUI::onStopEditorMusic)
         );
-        stopButton->setPosition({0.f, -30.f});
+        stopButton->setPosition({0.f, -28.f});
         menu->addChild(stopButton);
+
+        auto volumeUpButton = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("VOL +", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
+            this,
+            menu_selector(EditorMusicEditorUI::onVolumeUp)
+        );
+        volumeUpButton->setPosition({0.f, -56.f});
+        menu->addChild(volumeUpButton);
+
+        auto volumeDownButton = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("VOL -", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
+            this,
+            menu_selector(EditorMusicEditorUI::onVolumeDown)
+        );
+        volumeDownButton->setPosition({0.f, -84.f});
+        menu->addChild(volumeDownButton);
+
+        auto loopButton = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("LOOP", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
+            this,
+            menu_selector(EditorMusicEditorUI::onToggleLoop)
+        );
+        loopButton->setPosition({0.f, -112.f});
+        menu->addChild(loopButton);
 
         this->addChild(menu, 1000);
         return true;
@@ -97,6 +125,31 @@ class $modify(EditorMusicEditorUI, EditorUI) {
         FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
         s_editorMusicStarted = false;
         s_editorMusicPaused = false;
+    }
+
+    void onVolumeUp(CCObject*) {
+        s_musicVolume = std::min(1.f, s_musicVolume + 0.1f);
+        FMODAudioEngine::sharedEngine()->setChannelVolume(
+            kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
+        );
+    }
+
+    void onVolumeDown(CCObject*) {
+        s_musicVolume = std::max(0.f, s_musicVolume - 0.1f);
+        FMODAudioEngine::sharedEngine()->setChannelVolume(
+            kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
+        );
+    }
+
+    void onToggleLoop(CCObject*) {
+        s_loopMusic = !s_loopMusic;
+        // The new loop mode takes effect on the next press of MUSIC.
+        FLAlertLayer::create(
+            "Editor Music Player",
+            s_loopMusic ? "Looping enabled. Press STOP, then MUSIC to restart with looping." :
+                          "Looping disabled. Press STOP, then MUSIC to restart without looping.",
+            "OK"
+        )->show();
     }
 
     void onExit() {
