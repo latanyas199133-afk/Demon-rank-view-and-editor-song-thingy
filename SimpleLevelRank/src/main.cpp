@@ -185,9 +185,9 @@ namespace {
 
             std::array<LevelIDs, 6> loaded;
             for (std::size_t i = 0; i < loaded.size(); ++i) {
-                if (!std::getline(in, line)) return;
+                if (!std::getline(in, line)) return false;
                 auto colon = line.find(':');
-                if (colon == std::string::npos) return;
+                if (colon == std::string::npos) return false;
                 loaded[i] = parseIDs(line.substr(colon + 1));
             }
 
@@ -198,12 +198,12 @@ namespace {
             m_ready = true;
         }
 
-        void loadProgress() {
+        bool loadProgress() {
             std::ifstream in(progressPath());
             std::string header;
-            if (!std::getline(in, header) || header != "ULPROGRESS1") return;
+            if (!std::getline(in, header) || header != "ULPROGRESS1") return false;
 
-            if (!(in >> m_group >> m_page >> m_total)) return;
+            if (!(in >> m_group >> m_page >> m_total)) return false;
             std::string line;
             std::getline(in, line);
             for (std::size_t i = 0; i < m_working.size(); ++i) {
@@ -217,7 +217,9 @@ namespace {
                 m_page = 0;
                 m_total = 0;
                 m_working = {};
+                return false;
             }
+            return true;
         }
 
         void saveProgress() {
