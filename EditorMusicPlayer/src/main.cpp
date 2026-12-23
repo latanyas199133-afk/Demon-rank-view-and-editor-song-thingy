@@ -41,14 +41,21 @@ namespace {
 class $modify(EditorMusicMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
+        captureMenuMusic();
+        return true;
+    }
 
-        // Capture the currently active main-menu track for use in the editor.
-        auto* audio = FMODAudioEngine::sharedEngine();
-        auto path = audio->getActiveMusic(kEditorMusicChannel);
+    void onEnter() {
+        MenuLayer::onEnter();
+        // Recheck after the menu has entered in case its music starts after init.
+        captureMenuMusic();
+    }
+
+    void captureMenuMusic() {
+        auto path = FMODAudioEngine::sharedEngine()->getActiveMusic(kEditorMusicChannel);
         if (!path.empty()) {
             s_menuMusicPath = path;
         }
-        return true;
     }
 };
 
