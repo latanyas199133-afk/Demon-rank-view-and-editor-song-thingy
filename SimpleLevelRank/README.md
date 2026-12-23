@@ -1,10 +1,15 @@
 # Universal Level Rank
 
-## Goal
-Display a minimal label on a level info page: `RANK: #<number>`.
+## What it does
+Shows a compact label on a level information page:
 
-## Global order
-The rank sequence is continuous across difficulty groups in this order:
+`RANK: #<number>`
+
+The mod builds the ranking data automatically from the Geometry Dash level-search server. It does not require users to enter level IDs.
+
+## Global difficulty order
+The numbering is continuous across these groups:
+
 1. Demon
 2. Insane
 3. Harder
@@ -12,23 +17,22 @@ The rank sequence is continuous across difficulty groups in this order:
 5. Normal
 6. Easy
 
-For example, if the Demon list contains 500 levels, the first Insane level is #501. Numbering never resets between groups.
+The size of each group is discovered from the server's rated-level search results. The next group starts immediately after the previous group's final rank; no example count is hardcoded.
 
-## First implementation
-The mod now adds a `RANK: #...` label to the level info page when that level ID exists in the configured order lists.
+## Within each difficulty
+Geometry Dash does not publish an official universal rank ordering for all rated levels within the same difficulty. To avoid popularity-based sorting, this mod uses ascending level ID as a stable tie-break inside each group. The server's recent ordering is used only to page through results; it does not determine rank.
 
-In Geode's mod settings, populate each difficulty's comma-separated level IDs from highest rank to lowest rank:
-- Demon level order
-- Insane level order
-- Harder level order
-- Hard level order
-- Normal level order
-- Easy level order
+## Data collection and caching
+- Searches rated levels only (`star=1`).
+- Excludes Auto and unrated/N/A levels by requesting the six supported difficulty groups.
+- Downloads pages in the background with a short delay between requests.
+- Caches completed ranking data in the mod's Geode save directory.
+- Resumes an interrupted download from its saved progress.
+- Refreshes the cache after seven days, while continuing to use the previous complete snapshot during the refresh.
+- If no complete snapshot exists yet, the label shows `RANK: UPDATING`; it never invents a numeric rank.
 
-Example only: if the Demon field contains 500 IDs, the first ID in the Insane field receives rank #501. IDs are level IDs, not rank numbers. Do not add the same level ID to multiple groups.
+## Source
+Geometry Dash's `getGJLevels21.php` endpoint. The query uses recent search only as a pagination mechanism; results are sorted by level ID locally before ranks are assigned.
 
-## Important data limitation
-The mod does not invent a global ranking dataset. The ordered level IDs must come from the ranking list/rule selected for the project. Empty lists produce no label for levels not present. The within-difficulty ordering rule/source is still awaiting the owner's decision, so the settings are a data-entry mechanism rather than a claim that a complete ranking is bundled.
-
-## Verification
-The rank arithmetic has compile-time checks, and the Android64 project has compiled. The new level-page hook and settings-driven rank lookup still need a fresh Android build and in-game testing on Geometry Dash 2.2081 / Geode 5.8.2.
+## Compatibility target
+Geometry Dash 2.2081 on Android 64-bit with Geode 5.8.2.
