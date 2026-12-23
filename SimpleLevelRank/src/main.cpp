@@ -185,10 +185,10 @@ namespace {
             return Mod::get()->getSaveDir() / "rankings-progress.txt";
         }
 
-        void loadSnapshot() {
+        bool loadSnapshot() {
             std::ifstream in(snapshotPath());
             std::string header;
-            if (!std::getline(in, header) || header != "ULRANKS1") return;
+            if (!std::getline(in, header) || header != "ULRANKS1") return false;
 
             long long timestamp = 0;
             if (!(in >> timestamp)) return false;
@@ -208,6 +208,7 @@ namespace {
                 static_cast<std::time_t>(timestamp)
             );
             m_ready = true;
+            return true;
         }
 
         bool loadProgress() {
