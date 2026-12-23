@@ -39,7 +39,7 @@ jobs:
         with:
           path: SimpleLevelRank
           target: Android64
-          sdk: given
+          sdk: v5.8.2
       - uses: actions/upload-artifact@v4
         with:
           name: universal-level-rank-android64
