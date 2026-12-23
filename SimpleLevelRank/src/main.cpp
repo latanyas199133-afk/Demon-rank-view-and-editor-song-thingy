@@ -1,7 +1,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
