@@ -283,7 +283,7 @@ namespace {
 
         void scheduleNext() {
             std::thread([this] {
-                std::this_thread::sleep_for(std::chrono::seconds(1));
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
                 geode::queueInMainThread([this] {
                     requestNext();
                 });
@@ -459,8 +459,11 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
         if (rank) {
             labelText = "RANK: #" + formatRank(*rank);
         }
+        else if (database.isFetching() && !database.isReady()) {
+            labelText = "RANK: CALCULATING";
+        }
         else if (database.isFetching()) {
-            labelText = "RANK: UPDATING";
+            labelText = "RANK: NOT LISTED";
         }
         else if (!database.isReady()) {
             labelText = "RANK: UNAVAILABLE";
