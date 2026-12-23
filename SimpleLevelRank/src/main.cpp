@@ -239,42 +239,71 @@ namespace {
             return true;
         }
 
+        bool writeAtomically(std::filesystem::path const& destination, std::string const& contents) {
+            auto temporary = destination;
+            temporary += ".tmp";
+            {
+                std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+                if (!out) return false;
+                out.write(contents.data(), static_cast<std::streamsize>(contents.size()));
+                out.flush();
+                if (!out.good()) {
+                    out.close();
+                    std::error_code ignored;
+                    std::filesystem::remove(temporary, ignored);
+                    return false;
+                }
+            }
+            std::error_code error;
+            std::filesystem::rename(temporary, destination, error);
+            if (error) {
+                std::error_code ignored;
+                std::filesystem::remove(temporary, ignored);
+                log::error("Could not replace ranking cache {}: {}", destination.string(), error.message());
+                return false;
+            }
+            return true;
+        }
+
         void saveProgress() {
-            std::ofstream out(progressPath(), std::ios::trunc);
-            if (!out) return;
-            out << "ULPROGRESS1\n";
-            out << m_group << ' ' << m_page << ' ' << m_total << '\n';
+            std::ostringstream contents;
+            contents << "ULPROGRESS1\n";
+            contents << m_group << ' ' << m_page << ' ' << m_total << '\n';
             for (std::size_t i = 0; i < m_working.size(); ++i) {
-                out << kGroupNames[i] << ':' << joinIDs(m_working[i]) << '\n';
+                contents << kGroupNames[i] << ':' << joinIDs(m_working[i]) << '\n';
+            }
+            if (!writeAtomically(progressPath(), contents.str())) {
+                log::warn("Could not safely save Universal Level Rank progress");
             }
         }
 
         void publishSnapshot() {
             auto now = std::chrono::system_clock::now();
             auto timestamp = std::chrono::system_clock::to_time_t(now);
-            std::ofstream out(snapshotPath(), std::ios::trunc);
-            if (!out) {
-                log::error("Could not write Universal Level Rank cache");
-                return;
-            }
-
-            out << "ULRANKS1\n" << timestamp << '\n';
+            auto normalized = m_working;
             std::unordered_set<int> seen;
-            for (std::size_t i = 0; i < m_working.size(); ++i) {
-                auto& ids = m_working[i];
+            std::ostringstream contents;
+            contents << "ULRANKS1\n" << timestamp << '\n';
+            for (std::size_t i = 0; i < normalized.size(); ++i) {
+                auto& ids = normalized[i];
                 std::sort(ids.begin(), ids.end());
                 ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-
                 LevelIDs unique;
                 unique.reserve(ids.size());
                 for (int id : ids) {
                     if (seen.insert(id).second) unique.push_back(id);
                 }
                 ids = std::move(unique);
-                out << kGroupNames[i] << ':' << joinIDs(ids) << '\n';
+                contents << kGroupNames[i] << ':' << joinIDs(ids) << '\n';
             }
 
-            m_groups = m_working;
+            if (!writeAtomically(snapshotPath(), contents.str())) {
+                log::error("Could not safely publish Universal Level Rank cache; retaining previous snapshot");
+                return;
+            }
+
+            m_working = normalized;
+            m_groups = normalized;
             m_snapshotTime = now;
             m_ready = true;
             log::info(
