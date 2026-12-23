@@ -212,7 +212,9 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             if (!audio->getActiveMusic(kEditorMusicChannel).empty()) {
                 s_savedMusicPositionMs = audio->getMusicTimeMS(kEditorMusicChannel);
             }
+            auto resumePosition = s_savedMusicPositionMs;
             stopEditorMusic();
+            s_savedMusicPositionMs = resumePosition;
             playMenuMusic();
             if (wasPaused && s_editorMusicStarted) {
                 FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
