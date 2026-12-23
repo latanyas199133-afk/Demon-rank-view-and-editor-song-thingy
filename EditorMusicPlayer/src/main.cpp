@@ -2,12 +2,12 @@
 #include <algorithm>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <Geode/modify/EditorPauseLayer.hpp>
 
 using namespace geode::prelude;
 
 namespace {
-    // The main-menu music path is captured before the editor scene replaces
-    // the menu. It is then played on the editor's own music channel.
+    // Capture the selected menu track before entering the editor.
     gd::string s_menuMusicPath;
     bool s_editorMusicStarted = false;
     bool s_editorMusicPaused = false;
@@ -26,14 +26,17 @@ namespace {
         }
 
         auto* audio = FMODAudioEngine::sharedEngine();
-        audio->playMusic(
-            s_menuMusicPath,
-            s_loopMusic,
-            0.f,
-            kEditorMusicChannel
-        );
+        audio->playMusic(s_menuMusicPath, s_loopMusic, 0.f, kEditorMusicChannel);
         audio->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
         s_editorMusicStarted = true;
+        s_editorMusicPaused = false;
+    }
+
+    void stopEditorMusic() {
+        if (s_editorMusicStarted) {
+            FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
+        }
+        s_editorMusicStarted = false;
         s_editorMusicPaused = false;
     }
 }
@@ -47,69 +50,42 @@ class $modify(EditorMusicMenuLayer, MenuLayer) {
 
     void onEnter() {
         MenuLayer::onEnter();
-        // Recheck after the menu has entered in case its music starts after init.
         captureMenuMusic();
     }
 
     void captureMenuMusic() {
         auto path = FMODAudioEngine::sharedEngine()->getActiveMusic(kEditorMusicChannel);
-        if (!path.empty()) {
-            s_menuMusicPath = path;
-        }
+        if (!path.empty()) s_menuMusicPath = path;
     }
 };
 
-class $modify(EditorMusicEditorUI, EditorUI) {
-    bool init(LevelEditorLayer* editorLayer) {
-        if (!EditorUI::init(editorLayer)) return false;
+// The controls live in the editor's pause popup, not over the editing canvas.
+class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
+    void customSetup() {
+        EditorPauseLayer::customSetup();
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
         auto menu = CCMenu::create();
-        menu->setPosition({winSize.width - 54.f, winSize.height - 34.f});
-        menu->setID("editor-music-controls"_spr);
+        menu->setID("editor-music-player-pause-controls"_spr);
+        menu->setPosition({winSize.width / 2.f + 142.f, winSize.height / 2.f - 22.f});
 
-        auto playButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("MUSIC", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
-            this,
-            menu_selector(EditorMusicEditorUI::onToggleEditorMusic)
-        );
-        playButton->setPosition({0.f, 0.f});
-        menu->addChild(playButton);
+        auto makeButton = [this, menu](char const* text, float y, SEL_MenuHandler callback) {
+            auto button = CCMenuItemSpriteExtra::create(
+                ButtonSprite::create(text, 62, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 18.f),
+                this,
+                callback
+            );
+            button->setPosition({0.f, y});
+            menu->addChild(button);
+        };
 
-        auto stopButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("STOP", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
-            this,
-            menu_selector(EditorMusicEditorUI::onStopEditorMusic)
-        );
-        stopButton->setPosition({0.f, -28.f});
-        menu->addChild(stopButton);
-
-        auto volumeUpButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("VOL +", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
-            this,
-            menu_selector(EditorMusicEditorUI::onVolumeUp)
-        );
-        volumeUpButton->setPosition({0.f, -56.f});
-        menu->addChild(volumeUpButton);
-
-        auto volumeDownButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("VOL -", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
-            this,
-            menu_selector(EditorMusicEditorUI::onVolumeDown)
-        );
-        volumeDownButton->setPosition({0.f, -84.f});
-        menu->addChild(volumeDownButton);
-
-        auto loopButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("LOOP", 58, 0, 0.5f, true, "goldFont.fnt", "GJ_button_01.png", 20.f),
-            this,
-            menu_selector(EditorMusicEditorUI::onToggleLoop)
-        );
-        loopButton->setPosition({0.f, -112.f});
-        menu->addChild(loopButton);
+        makeButton("MUSIC", 42.f, menu_selector(EditorMusicPauseLayer::onToggleEditorMusic));
+        makeButton("STOP", 10.f, menu_selector(EditorMusicPauseLayer::onStopEditorMusic));
+        makeButton("VOL +", -22.f, menu_selector(EditorMusicPauseLayer::onVolumeUp));
+        makeButton("VOL -", -54.f, menu_selector(EditorMusicPauseLayer::onVolumeDown));
+        makeButton(s_loopMusic ? "LOOP ON" : "LOOP OFF", -86.f, menu_selector(EditorMusicPauseLayer::onToggleLoop));
 
         this->addChild(menu, 1000);
-        return true;
     }
 
     void onToggleEditorMusic(CCObject*) {
@@ -130,55 +106,51 @@ class $modify(EditorMusicEditorUI, EditorUI) {
     }
 
     void onStopEditorMusic(CCObject*) {
-        FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
-        s_editorMusicStarted = false;
-        s_editorMusicPaused = false;
+        stopEditorMusic();
     }
 
     void onVolumeUp(CCObject*) {
         s_musicVolume = std::min(1.f, s_musicVolume + 0.1f);
-        FMODAudioEngine::sharedEngine()->setChannelVolume(
-            kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
-        );
+        if (s_editorMusicStarted) {
+            FMODAudioEngine::sharedEngine()->setChannelVolume(
+                kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
+            );
+        }
     }
 
     void onVolumeDown(CCObject*) {
         s_musicVolume = std::max(0.f, s_musicVolume - 0.1f);
-        FMODAudioEngine::sharedEngine()->setChannelVolume(
-            kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
-        );
+        if (s_editorMusicStarted) {
+            FMODAudioEngine::sharedEngine()->setChannelVolume(
+                kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume
+            );
+        }
     }
 
     void onToggleLoop(CCObject*) {
         s_loopMusic = !s_loopMusic;
-
-        // If a preview is active, restart it so the new loop mode takes effect.
         if (s_editorMusicStarted) {
-            auto wasPaused = s_editorMusicPaused;
-            auto* audio = FMODAudioEngine::sharedEngine();
-            audio->stopMusic(kEditorMusicChannel);
-            s_editorMusicStarted = false;
-            s_editorMusicPaused = false;
+            bool wasPaused = s_editorMusicPaused;
+            stopEditorMusic();
             playMenuMusic();
             if (wasPaused && s_editorMusicStarted) {
-                audio->pauseMusic(kEditorMusicChannel);
+                FMODAudioEngine::sharedEngine()->pauseMusic(kEditorMusicChannel);
                 s_editorMusicPaused = true;
             }
         }
-
         FLAlertLayer::create(
             "Editor Music Player",
-            s_loopMusic ? "Looping enabled." : "Looping disabled.",
+            s_loopMusic ? "Looping enabled. Reopen the pause menu to refresh the button label." :
+                          "Looping disabled. Reopen the pause menu to refresh the button label.",
             "OK"
         )->show();
     }
+};
 
+// Stop the preview when leaving the editor, even if the user exits without using STOP.
+class $modify(EditorMusicEditorUI, EditorUI) {
     void onExit() {
-        if (s_editorMusicStarted) {
-            FMODAudioEngine::sharedEngine()->stopMusic(kEditorMusicChannel);
-            s_editorMusicStarted = false;
-            s_editorMusicPaused = false;
-        }
+        stopEditorMusic();
         EditorUI::onExit();
     }
 };
