@@ -1,17 +1,20 @@
 # Demon Rank View & Editor Song Player
 
-Two independent Geometry Dash Geode mods targeting:
-- Geometry Dash 2.2081
-- Geode 5.8.2
-- Android 64-bit
+Two independent Geometry Dash Geode mods targeting Geometry Dash 2.2081, Geode 5.8.2, Android 64-bit.
 
-## Mods
+## Editor Music Player
+Adds editor controls for the main-menu music track captured when entering the editor:
+- Play / pause
+- Stop
+- Volume up / down
+- Loop toggle
 
-### Editor Music Player
-The first implementation captures the active main-menu music path and adds `MUSIC` (play/pause) and `STOP` controls to the editor. See [EditorMusicPlayer](EditorMusicPlayer/README.md).
+The first Android64 build has succeeded. It still needs live in-game testing for audio-channel behavior and button placement.
 
-### Universal Level Rank
-Displays a minimal label in the form `RANK: #123`. Ranking is continuous across difficulty groups:
+## Universal Level Rank
+Adds a small `RANK: #<number>` label to a level's info page when that level ID is present in the configured order lists.
+
+Global difficulty order:
 1. Demon
 2. Insane
 3. Harder
@@ -19,10 +22,11 @@ Displays a minimal label in the form `RANK: #123`. Ranking is continuous across 
 5. Normal
 6. Easy
 
-For example, with 500 Demon levels, the first Insane level is #501. Numbering never resets when the difficulty changes.
+Example: if 500 Demon level IDs are listed, the first Insane ID receives rank #501.
 
-## Ranking data requirement
-The arithmetic for continuous numbering is implemented and compile-time checked. The level dataset and ordering *within* each difficulty group still need a defined source/rule. The mod must not invent ranks or infer them from stars, downloads, or likes.
+The mod settings currently accept comma-separated level IDs for each difficulty, ordered from highest rank to lowest. A complete ranking list is not bundled because the source/order within each difficulty still needs to be selected; missing IDs are not assigned invented ranks.
 
-## Verification policy
-The project is not considered finished until both Android64 builds succeed and the mods are tested in Geometry Dash. A successful compile is not the same as an in-game test.
+## Build and test status
+- Initial Android64 builds for both mods succeeded.
+- A second build is running for the settings-driven rank label implementation.
+- No in-game test has been completed yet.
