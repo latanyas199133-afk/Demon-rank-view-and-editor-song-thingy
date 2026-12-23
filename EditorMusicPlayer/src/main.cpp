@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <algorithm>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
 
