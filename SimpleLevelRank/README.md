@@ -1,23 +1,34 @@
 # Universal Level Rank
 
 ## Goal
-Display a small rank label on level pages, for example `RANK: #501`.
+Display a minimal label on a level info page: `RANK: #<number>`.
 
-## Required ranking behavior
-- Use one global, continuous ranking across all included level difficulties.
-- Put all Demon levels first. If there are 500 Demon levels, they occupy ranks #1–#500.
-- Insane levels come next, beginning at #501 in that example.
-- Harder levels follow all Insane levels, then Hard, Normal, and Easy (in that order).
-- Never restart numbering at #1 for each difficulty.
-- If a level is not present in the selected ranking data, do not fabricate a rank.
+## Global order
+The rank sequence is continuous across difficulty groups in this order:
+1. Demon
+2. Insane
+3. Harder
+4. Hard
+5. Normal
+6. Easy
 
-## Ordering within each difficulty (still needs a rule)
-The cross-difficulty order is defined above. Before implementing lookup, choose how levels are ordered inside each difficulty group (for example, an existing list/order or a documented deterministic rule). The project must not guess ranks from stars, downloads, likes, or difficulty labels alone.
+For example, if the Demon list contains 500 levels, the first Insane level is #501. Numbering never resets between groups.
 
-## UI
-Minimal text only: `RANK: #<number>`. No extra stats panel.
+## First implementation
+The mod now adds a `RANK: #...` label to the level info page when that level ID exists in the configured order lists.
 
-## Implementation status
-- Continuous rank arithmetic is implemented in `src/rank_order.hpp`.
-- Compile-time checks cover the 500-Demon example, the first Insane rank (#501), and the next group offset.
-- The in-game level-page label and level-ID-to-rank dataset are not implemented yet. They remain blocked until the within-difficulty ordering rule and source are defined.
+In Geode's mod settings, populate each difficulty's comma-separated level IDs from highest rank to lowest rank:
+- Demon level order
+- Insane level order
+- Harder level order
+- Hard level order
+- Normal level order
+- Easy level order
+
+Example only: if the Demon field contains 500 IDs, the first ID in the Insane field receives rank #501. IDs are level IDs, not rank numbers. Do not add the same level ID to multiple groups.
+
+## Important data limitation
+The mod does not invent a global ranking dataset. The ordered level IDs must come from the ranking list/rule selected for the project. Empty lists produce no label for levels not present. The within-difficulty ordering rule/source is still awaiting the owner's decision, so the settings are a data-entry mechanism rather than a claim that a complete ranking is bundled.
+
+## Verification
+The rank arithmetic has compile-time checks, and the Android64 project has compiled. The new level-page hook and settings-driven rank lookup still need a fresh Android build and in-game testing on Geometry Dash 2.2081 / Geode 5.8.2.
