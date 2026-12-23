@@ -122,7 +122,7 @@ namespace {
                 "goldFont.fnt", "GJ_button_01.png", 16.f);
             if (!sprite) continue;
             auto item = CCMenuItemSpriteExtra::create(
-                sprite, parent, menu_selector(MenuLayer::onSelectGreenCreator)
+                sprite, parent, menu_selector(GreenNameBrowserMenuLayer::onSelectGreenCreator)
             );
             if (!item) continue;
             item->setTag(static_cast<int>(i));
@@ -134,7 +134,7 @@ namespace {
             "goldFont.fnt", "GJ_button_06.png", 16.f);
         if (closeSprite) {
             auto close = CCMenuItemSpriteExtra::create(
-                closeSprite, parent, menu_selector(MenuLayer::onCloseGreenCreators)
+                closeSprite, parent, menu_selector(GreenNameBrowserMenuLayer::onCloseGreenCreators)
             );
             if (close) {
                 close->setPosition({-winSize.width * 0.32f, -winSize.height * 0.39f});
@@ -147,7 +147,7 @@ namespace {
                 "goldFont.fnt", "GJ_button_01.png", 16.f);
             if (prevSprite) {
                 auto prev = CCMenuItemSpriteExtra::create(
-                    prevSprite, parent, menu_selector(MenuLayer::onPreviousCreatorPage)
+                    prevSprite, parent, menu_selector(GreenNameBrowserMenuLayer::onPreviousCreatorPage)
                 );
                 if (prev) {
                     prev->setPosition({winSize.width * -0.18f, -winSize.height * 0.39f});
@@ -160,7 +160,7 @@ namespace {
                 "goldFont.fnt", "GJ_button_01.png", 16.f);
             if (nextSprite) {
                 auto next = CCMenuItemSpriteExtra::create(
-                    nextSprite, parent, menu_selector(MenuLayer::onNextCreatorPage)
+                    nextSprite, parent, menu_selector(GreenNameBrowserMenuLayer::onNextCreatorPage)
                 );
                 if (next) {
                     next->setPosition({winSize.width * 0.18f, -winSize.height * 0.39f});
@@ -288,58 +288,51 @@ namespace {
                         "The creator leaderboard did not return any unregistered creators. Try again later.", "OK")->show();
                     return;
                 }
-                showCreatorPage(parent, 0);
-            }
-        );
-    }
-}
+             
 
 class $modify(GreenNameBrowserMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-
-        auto winSize = CCDirector::sharedDirector()->getWinSize();
-        auto menu = CCMenu::create();
-        if (!menu) return true;
-        menu->setID("green-name-level-browser-menu"_spr);
-        menu->setPosition({ winSize.width - 67.f, winSize.height * 0.5f - 42.f });
-
-        auto sprite = ButtonSprite::create(
-            "GREEN\nCREATORS", 92, 0, 0.7f, true,
-            "goldFont.fnt", "GJ_button_01.png", 16.f
-        );
-        if (sprite) {
-            auto button = CCMenuItemSpriteExtra::create(
-                sprite, this, menu_selector(GreenNameBrowserMenuLayer::onOpenGreenCreators)
-            );
-            if (button) menu->addChild(button);
-        }
-
-        this->addChild(menu, 1000);
-        return true;
-    }
-
-    void onOpenGreenCreators(CCObject*) {
-        loadGreenCreators(this);
-    }
-
-    void onSelectGreenCreator(CCObject* sender) {
-        auto item = typeinfo_cast<CCNode*>(sender);
-        if (!item) return;
-        auto index = static_cast<std::size_t>(std::max(0, item->getTag()));
-        if (index >= s_creators.size()) return;
-        loadCreatorLevels(s_creators[index].userID);
-    }
-
-    void onCloseGreenCreators(CCObject*) {
-        closeCreatorOverlay();
-    }
-
-    void onPreviousCreatorPage(CCObject*) {
-        if (s_creatorPage > 0) showCreatorPage(this, s_creatorPage - 1);
-    }
-
-    void onNextCreatorPage(CCObject*) {
-        if ((s_creatorPage + 1) * 10 < s_creators.size()) showCreatorPage(this, s_creatorPage + 1);
-    }
+public:
+    bool init();
+    void onOpenGreenCreators(CCObject*);
+    void onSelectGreenCreator(CCObject*);
+    void onCloseGreenCreators(CCObject*);
+    void onPreviousCreatorPage(CCObject*);
+    void onNextCreatorPage(CCObject*);
 };
+
+ bool GreenNameBrowserMenuLayer::init() {
+    if (!MenuLayer::init()) return false;
+    auto winSize = CCDirector::sharedDirector()->getWinSize();
+    auto menu = CCMenu::create();
+    if (!menu) return true;
+    menu->setID("green-name-level-browser-menu"_spr);
+    menu->setPosition({ winSize.width - 67.f, winSize.height * 0.5f - 42.f });
+
+    auto sprite = ButtonSprite::create(
+        "GREEN\\nCREATORS", 92, 0, 0.7f, true,
+        "goldFont.fnt", "GJ_button_01.png", 16.f
+    );
+    if (sprite) {
+        auto button = CCMenuItemSpriteExtra::create(
+            sprite, this, menu_selector(GreenNameBrowserMenuLayer::onOpenGreenCreators)
+        );
+        if (button) menu->addChild(button);
+    }
+    this->addChild(menu, 1000);
+    return true;
+}
+
+void GreenNameBrowserMenuLayer::onOpenGreenCreators(CCObject*) { loadGreenCreators(this); }
+void GreenNameBrowserMenuLayer::onSelectGreenCreator(CCObject* sender) {
+    auto item = typeinfo_cast<CCNode*>(sender);
+    if (!item) return;
+    auto index = static_cast<std::size_t>(std::max(0, item->getTag()));
+    if (index < s_creators.size()) loadCreatorLevels(s_creators[index].userID);
+}
+void GreenNameBrowserMenuLayer::onCloseGreenCreators(CCObject*) { closeCreatorOverlay(); }
+void GreenNameBrowserMenuLayer::onPreviousCreatorPage(CCObject*) {
+    if (s_creatorPage > 0) showCreatorPage(this, s_creatorPage - 1);
+}
+void GreenNameBrowserMenuLayer::onNextCreatorPage(CCObject*) {
+    if ((s_creatorPage + 1) * 10 < s_creators.size()) showCreatorPage(this, s_creatorPage + 1);
+}
