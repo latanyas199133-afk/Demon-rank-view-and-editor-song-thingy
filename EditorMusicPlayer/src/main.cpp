@@ -147,7 +147,11 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
 
     void onToggleEditorMusic(CCObject*) {
         auto* audio = FMODAudioEngine::sharedEngine();
-        if (!s_editorMusicStarted) { playMenuMusic(); return; }
+        if (!s_editorMusicStarted) {
+            playMenuMusic();
+            refreshStatus(this);
+            return;
+        }
         if (s_editorMusicPaused) {
             audio->resumeMusic(kEditorMusicChannel);
             s_editorMusicPaused = false;
@@ -155,8 +159,9 @@ class $modify(EditorMusicPauseLayer, EditorPauseLayer) {
             audio->pauseMusic(kEditorMusicChannel);
             s_editorMusicPaused = true;
         }
+        refreshStatus(this);
     }
-    void onStopEditorMusic(CCObject*) { stopEditorMusic(); }
+    void onStopEditorMusic(CCObject*) { stopEditorMusic(); refreshStatus(this); }
     void onVolumeUp(CCObject*) {
         s_musicVolume = std::min(1.f, s_musicVolume + 0.1f);
         if (s_editorMusicStarted) FMODAudioEngine::sharedEngine()->setChannelVolume(kEditorMusicChannel, AudioTargetType::MusicChannel, s_musicVolume);
