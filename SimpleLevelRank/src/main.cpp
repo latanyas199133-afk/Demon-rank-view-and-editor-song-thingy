@@ -210,9 +210,9 @@ namespace {
             std::string line;
             std::getline(in, line);
             for (std::size_t i = 0; i < m_working.size(); ++i) {
-                if (!std::getline(in, line)) return;
+                if (!std::getline(in, line)) return false;
                 auto colon = line.find(':');
-                if (colon == std::string::npos) return;
+                if (colon == std::string::npos) return false;
                 m_working[i] = parseIDs(line.substr(colon + 1));
             }
             if (m_group > kGroupNames.size()) {
