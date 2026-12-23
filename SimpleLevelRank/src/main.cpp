@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <unordered_set>
 
 #include "rank_order.hpp"
 
@@ -32,7 +33,7 @@ namespace {
         return ids;
     }
 
-    std::optional<std::size_t> getRankForLevel(int levelID) {
+    std::array<LevelIDs, static_cast<std::size_t>(DifficultyGroup::Count)> loadOrderedGroups() {
         auto* mod = Mod::get();
         std::array<LevelIDs, static_cast<std::size_t>(DifficultyGroup::Count)> groups = {
             parseLevelIDs(mod->getSettingValue<std::string>("demon-order")),
@@ -43,6 +44,21 @@ namespace {
             parseLevelIDs(mod->getSettingValue<std::string>("easy-order"))
         };
 
+        // A level ID can only occupy one global rank. Keep its first
+        // occurrence in the highest-priority difficulty group.
+        std::unordered_set<int> seen;
+        for (auto& ids : groups) {
+            LevelIDs unique;
+            for (auto id : ids) {
+                if (seen.insert(id).second) unique.push_back(id);
+            }
+            ids = std::move(unique);
+        }
+        return groups;
+    }
+
+    std::optional<std::size_t> getRankForLevel(int levelID) {
+        auto groups = loadOrderedGroups();
         GroupCounts counts{};
         for (std::size_t i = 0; i < groups.size(); ++i) {
             counts[i] = groups[i].size();
