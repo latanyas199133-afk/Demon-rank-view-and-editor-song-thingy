@@ -151,11 +151,24 @@ class $modify(EditorMusicEditorUI, EditorUI) {
 
     void onToggleLoop(CCObject*) {
         s_loopMusic = !s_loopMusic;
-        // The new loop mode takes effect on the next press of MUSIC.
+
+        // If a preview is active, restart it so the new loop mode takes effect.
+        if (s_editorMusicStarted) {
+            auto wasPaused = s_editorMusicPaused;
+            auto* audio = FMODAudioEngine::sharedEngine();
+            audio->stopMusic(kEditorMusicChannel);
+            s_editorMusicStarted = false;
+            s_editorMusicPaused = false;
+            playMenuMusic();
+            if (wasPaused && s_editorMusicStarted) {
+                audio->pauseMusic(kEditorMusicChannel);
+                s_editorMusicPaused = true;
+            }
+        }
+
         FLAlertLayer::create(
             "Editor Music Player",
-            s_loopMusic ? "Looping enabled. Press STOP, then MUSIC to restart with looping." :
-                          "Looping disabled. Press STOP, then MUSIC to restart without looping.",
+            s_loopMusic ? "Looping enabled." : "Looping disabled.",
             "OK"
         )->show();
     }
