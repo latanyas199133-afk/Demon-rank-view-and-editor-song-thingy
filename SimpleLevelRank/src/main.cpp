@@ -325,6 +325,11 @@ namespace {
                     }
 
                     auto payload = response.string().unwrapOr("");
+                    log::debug(
+                        "Universal Level Rank response: HTTP {}, {} bytes, preview: {}",
+                        response.code(), payload.size(),
+                        payload.substr(0, std::min<std::size_t>(payload.size(), 180))
+                    );
                     try {
                         if (payload.empty() || payload == "-1") {
                             throw std::runtime_error("Geometry Dash server rejected the search");
@@ -346,11 +351,11 @@ namespace {
                         if (!parseInt(pageInfo[0], total) ||
                             !parseInt(pageInfo[1], offset) ||
                             !parseInt(pageInfo[2], amount) ||
-                            total < 0 || amount <= 0) {
+                            total < 0 || offset < 0 || amount < 0) {
                             throw std::runtime_error("Invalid page information");
                         }
 
-                        if (offset != static_cast<int>(m_page * 10) || amount != 10) {
+                        if (offset != static_cast<int>(m_page * 10)) {
                             throw std::runtime_error("Server pagination offset did not match the requested page");
                         }
                         if (m_page == 0) {
@@ -372,8 +377,13 @@ namespace {
                             10, m_total > static_cast<std::size_t>(offset)
                                 ? m_total - static_cast<std::size_t>(offset) : 0
                         );
-                        if (ids.size() != expectedOnPage) {
-                            throw std::runtime_error("Server returned an incomplete page of rated levels");
+                        if (ids.size() != expectedOnPage ||
+                            amount != static_cast<int>(ids.size())) {
+                            throw std::runtime_error(
+                                "Server page count did not match its level data (reported " +
+                                std::to_string(amount) + ", parsed " +
+                                std::to_string(ids.size()) + ")"
+                            );
                         }
                         if (!ids.empty()) {
                             auto& target = m_working[m_group];
@@ -443,8 +453,11 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
         if (rank) {
             labelText = "RANK: #" + formatRank(*rank);
         }
-        else if (!database.isReady() || database.isFetching()) {
+        else if (database.isFetching()) {
             labelText = "RANK: UPDATING";
+        }
+        else if (!database.isReady()) {
+            labelText = "RANK: UNAVAILABLE";
         }
         else {
             labelText = "RANK: NOT FOUND";
