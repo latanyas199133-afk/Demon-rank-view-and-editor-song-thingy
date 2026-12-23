@@ -425,7 +425,7 @@ class $modify(UniversalRankLevelInfo, LevelInfoLayer) {
         if (rank) {
             labelText = "RANK: #" + formatRank(*rank);
         }
-        else if (!database.isReady()) {
+        else if (!database.isReady() || database.isFetching()) {
             labelText = "RANK: UPDATING";
         }
         else {
