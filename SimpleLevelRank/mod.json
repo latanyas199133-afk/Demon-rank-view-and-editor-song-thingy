@@ -1,11 +1,12 @@
 {
-  "geode": "5.8.2",
-  "gd": {
-    "android": "2.2081"
-  },
-  "id": "latanya.universal-level-rank",
-  "name": "Universal Level Rank",
-  "version": "1.0.0",
-  "developer": "Latanya",
-  "description": "Automatically builds and caches a continuous global rank from rated Geometry Dash levels, grouped by difficulty."
+    "geode": "5.11.2",
+    "gd": { "android": "2.2081" },
+    "id": "latanya.universal-level-rank",
+    "name": "Universal Level Rank",
+    "version": "v1.2.0",
+    "developer": "Latanya",
+    "description": "One difficulty rank for every rated level, with AREDL order for extreme demons.",
+    "settings": {
+        "scan-levels": { "type": "bool", "name": "Scan level list", "description": "Turn off to pause scanning.", "default": true }
+    }
 }
