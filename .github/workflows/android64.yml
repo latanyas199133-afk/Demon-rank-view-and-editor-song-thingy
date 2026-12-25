@@ -1,5 +1,5 @@
 name: Android64 builds
-# Pinned to the user's Geometry Dash 2.2081 / Geode 5.8.2 environment.
+# Geode 5.11.2 for Claude's Universal Level Rank v1.2.0; GD Android 2.2081.
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
         with:
           path: SimpleLevelRank
           target: Android64
-          sdk: v5.8.2
+          sdk: v5.11.2
       - uses: actions/upload-artifact@v4
         with:
           name: universal-level-rank-android64
