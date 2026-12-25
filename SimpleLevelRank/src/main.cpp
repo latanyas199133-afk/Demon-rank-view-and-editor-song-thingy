@@ -258,14 +258,23 @@ class $modify(RankInfo, LevelInfoLayer) {
             this->addChild(label, 100);
         }
 
-        // Keep the rank beside the actual Back button. Convert through world
-        // coordinates so this also works when the button lives inside a menu.
-        if (auto backButton = this->getChildByID("back-button")) {
-            auto worldPos = backButton->getParent()->convertToWorldSpace(backButton->getPosition());
-            auto localPos = this->convertToNodeSpace(worldPos);
-            auto buttonWidth = backButton->getContentSize().width * backButton->getScaleX();
+        // Keep the rank right beside the Back button. Search recursively so
+        // the button is found even when it lives inside a menu (GD 2.2), and
+        // convert through world coordinates so menus/scale are handled.
+        CCNode* backButton = this->getChildByIDRecursive("back-button");
+        if (!backButton) {
+            if (auto backMenu = this->getChildByIDRecursive("back-menu"))
+                if (backMenu->getChildrenCount() > 0)
+                    backButton = static_cast<CCNode*>(backMenu->getChildren()->objectAtIndex(0));
+        }
+        if (backButton) {
+            auto parent = backButton->getParent();
+            auto pos = backButton->getPosition();
+            auto halfWidth = backButton->getContentSize().width * backButton->getScaleX() / 2.f;
+            auto localCenter = this->convertToNodeSpace(parent->convertToWorldSpace(pos));
+            auto localRight = this->convertToNodeSpace(parent->convertToWorldSpace(ccp(pos.x + halfWidth, pos.y)));
             label->setAnchorPoint({0.f, 0.5f});
-            label->setPosition({localPos.x + buttonWidth / 2.f + 8.f, localPos.y});
+            label->setPosition({localRight.x + 8.f, localCenter.y});
         } else {
             // Safe visual fallback for layouts where Geode/GD does not expose
             // the Back button under the expected ID.
